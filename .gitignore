@@ -50,3 +50,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Supabase local CLI
+supabase/.branches/
+supabase/.temp/
