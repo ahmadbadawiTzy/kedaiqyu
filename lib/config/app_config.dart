@@ -2,27 +2,29 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
-    // Nilai default dipertahankan agar build tanpa flag tetap berjalan.
-    // Untuk staging/produksi, override lewat:
-    //   flutter run --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...
-    // JANGAN pernah menaruh secret/service-role key di aplikasi client.
-    static const String supabaseUrl = String.fromEnvironment(
-      'SUPABASE_URL',
-      defaultValue: 'https://jsaqsibgpzvqvmvezjjs.supabase.co',
-    );
+  // Wajib diisi lewat --dart-define (jangan hardcode credential di source).
+  // Contoh:
+  //   flutter run \
+  //     --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
+  //     --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String publishableKey =
+      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
-    static const String publishableKey = String.fromEnvironment(
-      'SUPABASE_PUBLISHABLE_KEY',
-      defaultValue: 'sb_publishable_mx26lOHzN1GzHj6ok9PSqw_805RLRVr',
-    );
-
-    static Future<void> initialize() async {
-      await Supabase.initialize(
-        url: supabaseUrl,
-        publishableKey: publishableKey,
+  static Future<void> initialize() async {
+    if (supabaseUrl.isEmpty || publishableKey.isEmpty) {
+      throw StateError(
+        'SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY belum di-set. '
+        'Jalankan dengan --dart-define=SUPABASE_URL=... '
+        '--dart-define=SUPABASE_PUBLISHABLE_KEY=...',
       );
     }
+    await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: publishableKey,
+    );
   }
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 
