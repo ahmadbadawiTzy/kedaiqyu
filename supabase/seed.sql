@@ -1,0 +1,1 @@
+-- Seed data (kosong). Jangan masukkan data sensitif/production di sini.

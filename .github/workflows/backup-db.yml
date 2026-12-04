@@ -1,0 +1,41 @@
+name: Backup Supabase DB (manual/scheduled)
+
+# NEEDS APPROVAL BEFORE ENABLING SCHEDULE:
+# - Requires GitHub Secret SUPABASE_DB_URL (read-only/least-privilege connection string).
+# - GitHub Actions artifacts have limited retention/storage (not permanent backup).
+# - Do NOT store backups in public locations. Do NOT print secrets.
+
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: "0 18 * * *" # 01:00 WIB (UTC+7) daily - enable only after approval
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ secrets.SUPABASE_DB_URL != '' }}
+    steps:
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Dump database (schema + data)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup
+          pg_dump "$SUPABASE_DB_URL" --no-owner --no-privileges --format=plain --file=backup/kedaiqyu-db.sql
+          gzip -9 backup/kedaiqyu-db.sql
+          ls -lh backup
+
+      - name: Upload backup artifact (temporary)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kedaiqyu-db-backup
+          path: backup/kedaiqyu-db.sql.gz
+          retention-days: 7
