@@ -1,0 +1,1106 @@
+# PRODUCT REQUIREMENTS DOCUMENT (PRD)
+# KEDAIQYU
+### Aplikasi Mobile Point of Sale (POS) dan Manajemen Penjualan Toko Sembako
+
+**Versi Dokumen:** 2.0  
+**Tanggal:** November 2026  
+**Platform:** Android Mobile  
+**Frontend:** Flutter (Dart)  
+**Backend:** Supabase  
+**Database:** PostgreSQL  
+**Autentikasi:** Supabase Authentication  
+**Desain UI/UX:** Figma  
+**AI Development Environment:** Antigravity  
+**Status:** Spesifikasi pengembangan aplikasi
+
+---
+
+# BAB I — PENDAHULUAN
+
+## 1.1 Latar Belakang
+
+Toko sembako merupakan usaha yang menyediakan kebutuhan pokok masyarakat, seperti beras, minyak goreng, gula, telur, tepung, mi instan, dan berbagai kebutuhan sehari-hari.
+
+Dalam kegiatan operasionalnya, masih terdapat toko yang melakukan pencatatan penjualan, stok barang, serta perhitungan keuntungan secara manual. Proses tersebut dapat menyebabkan kesalahan pencatatan, ketidaksesuaian stok, dan kesulitan mengetahui keuntungan usaha.
+
+Untuk mengatasi permasalahan tersebut, dikembangkan aplikasi **KedaiQyu**, yaitu aplikasi mobile Point of Sale (POS) yang membantu pemilik toko mengelola penjualan, produk, persediaan barang, karyawan, serta laporan keuangan.
+
+Keunggulan utama KedaiQyu adalah kemampuannya mencatat harga modal setiap produk dan menghitung keuntungan secara otomatis ketika terjadi transaksi penjualan.
+
+Dengan demikian, pemilik usaha tidak hanya mengetahui jumlah uang hasil penjualan, tetapi juga mengetahui keuntungan kotor dan keuntungan bersih yang diperoleh setiap hari.
+
+## 1.2 Tujuan Pengembangan
+
+1. Mempermudah proses transaksi penjualan toko sembako.
+2. Mengelola produk, kategori, harga, dan stok secara digital.
+3. Menyimpan harga modal dan harga jual setiap produk.
+4. Menghitung keuntungan produk dan transaksi secara otomatis.
+5. Menampilkan total keuntungan harian, mingguan, dan bulanan.
+6. Mengelola pengeluaran operasional usaha.
+7. Mempermudah pengawasan aktivitas kasir.
+8. Menyediakan laporan penjualan dan keuntungan yang akurat.
+9. Mendukung penggunaan oleh berbagai toko dengan data yang terpisah.
+10. Menghasilkan aplikasi Android yang praktis, aman, dan mudah digunakan.
+
+## 1.3 Manfaat Aplikasi
+
+**Bagi Pemilik Usaha:**
+- Mengetahui omzet dan keuntungan usaha.
+- Mengontrol harga modal, harga jual, dan stok barang.
+- Memantau transaksi yang dilakukan kasir.
+- Mengelola beberapa karyawan.
+- Mengetahui produk terlaris dan produk dengan keuntungan terbesar.
+- Membantu pengambilan keputusan berdasarkan laporan penjualan.
+
+**Bagi Kasir:**
+- Mempermudah pencarian produk.
+- Mempercepat transaksi.
+- Menghitung total belanja dan kembalian secara otomatis.
+- Mengurangi kesalahan pencatatan.
+- Mempermudah pembuatan dan pembagian struk transaksi.
+
+---
+
+# BAB II — DESKRIPSI PRODUK
+
+## 2.1 Identitas Aplikasi
+
+| Komponen | Keterangan |
+|---|---|
+| Nama aplikasi | KedaiQyu |
+| Jenis aplikasi | Mobile Point of Sale (POS) |
+| Fokus penggunaan | Penjualan dan manajemen toko sembako |
+| Target platform | Android |
+| Bahasa aplikasi | Bahasa Indonesia |
+| Mata uang | Rupiah (IDR) |
+| Zona waktu | Asia/Jakarta (WIB) |
+| Warna utama | Dusty Blue |
+| Tagline | Kelola usaha jadi lebih mudah. |
+
+## 2.2 Konsep Aplikasi
+
+KedaiQyu merupakan aplikasi kasir berbasis cloud yang memungkinkan pengguna mendaftarkan toko, mengelola produk, melakukan transaksi, memantau stok, serta melihat laporan keuangan.
+
+Aplikasi menggunakan konsep **multi-tenant**, yaitu setiap pemilik usaha memiliki data toko masing-masing.
+
+Contohnya, pemilik Toko A tidak dapat melihat produk, transaksi, karyawan, maupun laporan keuangan milik Toko B.
+
+Setiap toko dapat memiliki satu pemilik utama dan beberapa akun kasir.
+
+## 2.3 Target Pengguna
+
+### Owner (Pemilik Usaha)
+
+Owner memiliki akses untuk:
+- Mengelola profil usaha.
+- Menambah, mengubah, dan menghapus produk.
+- Mengelola kategori produk.
+- Mengatur harga modal dan harga jual.
+- Mengelola stok.
+- Melakukan transaksi penjualan.
+- Melihat riwayat transaksi.
+- Melihat keuntungan setiap transaksi.
+- Melihat laporan keuangan.
+- Mengelola biaya operasional.
+- Mengelola akun kasir.
+- Mengatur informasi usaha.
+
+### Cashier (Kasir)
+
+Cashier memiliki akses untuk:
+- Login ke toko tempatnya bekerja.
+- Melihat daftar produk dan harga jual.
+- Mencari produk.
+- Menambahkan produk ke keranjang.
+- Mengubah jumlah pembelian.
+- Memproses pembayaran.
+- Melihat total pembayaran dan kembalian.
+- Membuat dan membagikan struk.
+- Melihat transaksi sesuai izin.
+
+**Aturan penting:** Cashier tidak dapat melihat harga modal, keuntungan per produk, keuntungan transaksi, keuntungan harian, atau laporan laba usaha.
+
+Pembatasan ini harus diterapkan pada antarmuka dan akses data backend, bukan sekadar menyembunyikan tombol.
+
+---
+
+# BAB III — FITUR DAN KEBUTUHAN FUNGSIONAL
+
+## 3.1 Splash Screen
+
+Halaman pertama yang ditampilkan saat aplikasi dibuka.
+
+Komponen:
+- Logo KedaiQyu.
+- Nama aplikasi.
+- Tagline.
+- Loading indicator.
+
+Sistem memeriksa sesi pengguna dan mengarahkan pengguna ke Login atau Dashboard sesuai status autentikasi.
+
+## 3.2 Login
+
+Komponen:
+- Logo dan nama KedaiQyu.
+- Input email.
+- Input password.
+- Tombol tampilkan/sembunyikan password.
+- Tombol Login.
+- Link Lupa Password.
+- Link Daftar Sekarang.
+
+Ketentuan:
+- Login menggunakan Supabase Auth.
+- Email dan password harus valid.
+- Role pengguna dibaca dari keanggotaan usaha.
+- Owner diarahkan ke Dashboard Owner.
+- Cashier diarahkan ke Dashboard Kasir.
+- Tampilkan pesan kesalahan yang mudah dipahami.
+
+## 3.3 Registrasi Pemilik Usaha
+
+Input:
+- Nama lengkap.
+- Nama usaha.
+- Email.
+- Password.
+- Konfirmasi password.
+
+Proses:
+1. Pengguna mengisi formulir.
+2. Sistem memvalidasi data.
+3. Supabase Auth membuat akun.
+4. Sistem membuat profil pengguna.
+5. Sistem membuat data usaha.
+6. Sistem menghubungkan pengguna dengan usaha sebagai Owner.
+7. Jika konfirmasi email diwajibkan, pengguna melakukan verifikasi terlebih dahulu.
+8. Pengguna masuk ke Dashboard Owner setelah autentikasi berhasil.
+
+Sistem harus mencegah duplikasi usaha akibat proses registrasi yang dijalankan berulang.
+
+## 3.4 Lupa dan Reset Password
+
+Pengguna dapat meminta tautan pemulihan melalui email.
+
+Alur:
+1. Pengguna memasukkan email.
+2. Sistem mengirim tautan pemulihan.
+3. Pengguna membuka tautan.
+4. Aplikasi menampilkan halaman Buat Password Baru.
+5. Pengguna mengisi password dan konfirmasinya.
+6. Sistem memperbarui password melalui Supabase Auth.
+7. Pengguna diarahkan kembali ke Login.
+
+Aplikasi harus menangani tautan pemulihan secara benar pada platform yang digunakan.
+
+## 3.5 Dashboard Owner
+
+Dashboard menampilkan ringkasan usaha secara real-time setelah data berhasil dimuat.
+
+Informasi utama:
+- Nama usaha.
+- Nama pemilik.
+- Tanggal hari ini.
+- Total penjualan hari ini.
+- Jumlah transaksi hari ini.
+- Total produk.
+- Produk dengan stok menipis.
+- Keuntungan kotor hari ini.
+- Keuntungan bersih hari ini.
+- Grafik penjualan.
+- Transaksi terbaru.
+
+Menu utama:
+- Dashboard
+- Produk
+- Kasir
+- Transaksi
+- Laporan
+- Stok
+- Karyawan
+- Pengaturan
+
+Dashboard harus menampilkan data sesuai usaha yang sedang digunakan.
+
+## 3.6 Dashboard Cashier
+
+Komponen:
+- Nama usaha.
+- Nama kasir.
+- Tanggal.
+- Tombol Mulai Transaksi.
+- Jumlah transaksi yang dilakukan hari ini.
+- Riwayat transaksi yang diizinkan.
+
+Dashboard kasir tidak menampilkan modal dan keuntungan.
+
+## 3.7 Manajemen Kategori
+
+Owner dapat:
+- Menambahkan kategori.
+- Mengubah nama kategori.
+- Menghapus kategori yang tidak digunakan.
+- Melihat daftar kategori.
+
+Contoh kategori:
+- Beras
+- Minyak Goreng
+- Gula
+- Telur
+- Tepung
+- Mi Instan
+- Minuman
+- Bumbu Dapur
+- Produk Kebersihan
+
+## 3.8 Manajemen Produk dan Harga Modal
+
+Setiap produk wajib memiliki informasi modal dan harga jual.
+
+### Data Produk
+
+| Field | Keterangan |
+|---|---|
+| Nama produk | Nama barang |
+| Kategori | Kelompok produk |
+| Gambar | Foto produk, opsional |
+| Harga modal | Harga beli per satuan jual |
+| Harga jual | Harga penjualan per satuan |
+| Stok | Jumlah persediaan |
+| Satuan | Pcs, kg, liter, pack, dus |
+| Keuntungan per unit | Dihitung otomatis |
+| Margin keuntungan | Persentase keuntungan dari harga jual |
+
+### Rumus
+
+**Keuntungan per unit = Harga Jual − Harga Modal**
+
+**Margin Keuntungan (%) = (Keuntungan per unit ÷ Harga Jual) × 100%**
+
+Contoh:
+
+Nama produk: Minyak Goreng 1 Liter
+
+- Harga modal: Rp15.000
+- Harga jual: Rp18.000
+- Keuntungan per unit: Rp3.000
+- Margin keuntungan: 16,67%
+
+Ketentuan:
+- Harga modal dan harga jual wajib diisi oleh Owner.
+- Harga tidak boleh negatif.
+- Harga jual yang lebih rendah daripada modal harus memunculkan peringatan.
+- Keuntungan diperbarui otomatis ketika harga diubah.
+- Harga modal hanya terlihat oleh Owner.
+- Jika modal berubah, transaksi lama tetap menggunakan modal saat transaksi tersebut terjadi.
+- Stok dan satuan harus konsisten; jika barang dibeli per dus tetapi dijual per pcs, modal harus dikonversi ke satuan jual.
+
+## 3.9 Manajemen Stok
+
+Fitur:
+- Melihat stok tersedia.
+- Menambahkan stok barang masuk.
+- Mencatat barang keluar.
+- Melakukan penyesuaian stok.
+- Menampilkan peringatan stok menipis.
+- Melihat riwayat perubahan stok.
+
+Setiap perubahan stok mencatat:
+- Produk.
+- Jenis perubahan.
+- Jumlah perubahan.
+- Keterangan.
+- Pengguna yang melakukan.
+- Tanggal dan waktu.
+
+Ketentuan:
+- Stok berkurang otomatis setelah transaksi berhasil.
+- Stok tidak boleh menjadi negatif.
+- Transaksi tidak dapat diselesaikan jika stok tidak mencukupi.
+- Penyesuaian stok dilakukan sesuai hak akses.
+- Perubahan stok dan penyimpanan transaksi harus konsisten.
+
+## 3.10 Transaksi Penjualan (POS)
+
+Fitur utama:
+- Pencarian produk.
+- Filter kategori.
+- Daftar produk.
+- Keranjang belanja.
+- Tambah dan kurangi jumlah produk.
+- Hapus produk dari keranjang.
+- Hitung subtotal otomatis.
+- Hitung total belanja otomatis.
+- Pilih metode pembayaran.
+
+### Perhitungan Transaksi
+
+Contoh:
+
+| Produk | Jumlah | Modal/unit | Harga/unit | Subtotal | Keuntungan |
+|---|---:|---:|---:|---:|---:|
+| Minyak Goreng | 2 | Rp15.000 | Rp18.000 | Rp36.000 | Rp6.000 |
+| Gula Pasir | 3 | Rp14.000 | Rp17.000 | Rp51.000 | Rp9.000 |
+| **Total** | | | | **Rp87.000** | **Rp15.000** |
+
+Total modal barang terjual: Rp72.000.
+
+Total keuntungan kotor transaksi: Rp15.000.
+
+### Rumus
+
+Keuntungan produk terjual = (Harga Jual − Harga Modal) × Jumlah.
+
+Total keuntungan transaksi = Jumlah seluruh keuntungan produk yang terjual.
+
+**Hak akses:** Sistem menghitung keuntungan untuk semua transaksi, tetapi hanya Owner yang boleh melihat informasi keuntungan tersebut.
+
+Keuntungan yang ditampilkan sebelum checkout bersifat estimasi. Keuntungan final dihitung dan disimpan ketika transaksi berhasil.
+
+## 3.11 Pembayaran
+
+Metode pembayaran:
+- Tunai.
+- QRIS (pencatatan pembayaran).
+
+### Tunai
+
+Input:
+- Total belanja.
+- Jumlah uang diterima.
+- Kembalian.
+
+Rumus:
+
+Kembalian = Uang Diterima − Total Belanja.
+
+Sistem menolak pembayaran jika uang yang diterima kurang dari total belanja.
+
+### QRIS
+
+Sistem menyediakan pilihan QRIS sebagai metode pembayaran.
+
+Pada versi awal, QRIS merupakan pencatatan pembayaran non-tunai, bukan integrasi payment gateway.
+
+Transaksi hanya boleh ditandai berhasil setelah kasir mengonfirmasi pembayaran diterima.
+
+## 3.12 Transaksi Berhasil dan Struk
+
+Setelah pembayaran berhasil, aplikasi menampilkan:
+- Nomor transaksi.
+- Nama toko.
+- Tanggal dan waktu.
+- Nama kasir.
+- Daftar produk.
+- Jumlah dan harga produk.
+- Total pembayaran.
+- Metode pembayaran.
+- Uang diterima dan kembalian jika tunai.
+
+Tombol:
+- Bagikan Struk.
+- Cetak Struk (jika perangkat didukung).
+- Transaksi Baru.
+- Kembali ke Dashboard.
+
+Struk pelanggan tidak boleh menampilkan harga modal atau keuntungan toko.
+
+## 3.13 Riwayat Transaksi
+
+Informasi:
+- Nomor transaksi.
+- Tanggal dan waktu.
+- Nama kasir.
+- Total transaksi.
+- Metode pembayaran.
+- Status transaksi.
+
+Fitur:
+- Pencarian transaksi.
+- Filter tanggal.
+- Filter metode pembayaran.
+- Detail transaksi.
+
+Owner dapat melihat transaksi seluruh kasir pada usahanya.
+
+Cashier hanya dapat melihat transaksi sesuai hak akses yang diberikan.
+
+## 3.14 Laporan Penjualan dan Keuntungan
+
+Ini merupakan salah satu fitur utama KedaiQyu.
+
+Laporan hanya dapat diakses oleh Owner.
+
+### Informasi Laporan
+
+1. Total penjualan.
+2. Total modal barang terjual.
+3. Total keuntungan kotor.
+4. Total biaya operasional.
+5. Total keuntungan bersih.
+6. Jumlah transaksi.
+7. Produk terlaris.
+8. Produk dengan keuntungan terbesar.
+9. Grafik perkembangan penjualan.
+10. Grafik keuntungan.
+
+### Perhitungan
+
+**Total Penjualan = Jumlah seluruh nilai penjualan berhasil.**
+
+**Total Modal Terjual = Jumlah (Modal per Unit Saat Transaksi × Jumlah Terjual).**
+
+**Keuntungan Kotor = Total Penjualan − Total Modal Terjual.**
+
+**Keuntungan Bersih = Keuntungan Kotor − Biaya Operasional.**
+
+### Contoh Laporan Harian
+
+Tanggal: 12 November 2026
+
+| Komponen | Nilai |
+|---|---:|
+| Total Penjualan | Rp850.000 |
+| Total Modal Terjual | Rp650.000 |
+| Keuntungan Kotor | Rp200.000 |
+| Biaya Operasional | Rp30.000 |
+| **Keuntungan Bersih** | **Rp170.000** |
+| Jumlah Transaksi | 25 |
+
+### Filter Laporan
+
+- Hari ini.
+- Kemarin.
+- Minggu ini.
+- Bulan ini.
+- Rentang tanggal khusus.
+
+### Ketentuan
+
+- Laporan diperbarui berdasarkan transaksi berhasil.
+- Laporan harian menggunakan zona waktu Asia/Jakarta.
+- Transaksi gagal atau dibatalkan tidak dihitung sebagai penjualan.
+- Modal transaksi lama tidak berubah ketika modal produk diperbarui.
+- Biaya operasional dihitung berdasarkan periode yang dipilih.
+- Laporan hanya memuat data usaha pengguna.
+- Jika data kosong, tampilkan informasi "Belum ada transaksi pada periode ini".
+
+## 3.15 Pengelolaan Biaya Operasional
+
+Owner dapat mencatat pengeluaran usaha.
+
+Contoh:
+- Biaya listrik.
+- Biaya transportasi.
+- Biaya kebersihan.
+- Biaya internet.
+- Gaji karyawan.
+- Pengeluaran operasional lainnya.
+
+Data pengeluaran:
+- Nama pengeluaran.
+- Kategori.
+- Nominal.
+- Tanggal.
+- Keterangan.
+
+Biaya operasional mengurangi keuntungan kotor untuk menghasilkan keuntungan bersih.
+
+**Catatan:** Pembelian persediaan barang tidak boleh langsung dihitung dua kali sebagai biaya operasional apabila modal barang tersebut sudah diperhitungkan melalui harga pokok barang terjual.
+
+## 3.16 Manajemen Kasir
+
+Owner dapat:
+- Menambahkan kasir.
+- Mengundang atau membuat akses kasir melalui alur backend yang aman.
+- Melihat daftar kasir.
+- Mengubah informasi kasir.
+- Menonaktifkan akses kasir.
+- Mengatur izin sesuai kebutuhan.
+
+Ketentuan:
+- Setiap kasir memiliki akun sendiri.
+- Akun kasir terhubung dengan usaha milik Owner.
+- Kasir tidak dapat mengakses usaha lain.
+- Pembuatan kasir tidak boleh secara tidak sengaja membuat toko baru.
+- Pengelolaan akun dilakukan tanpa mengekspos password atau kunci rahasia Supabase.
+
+## 3.17 Profil dan Pengaturan
+
+Fitur:
+- Melihat profil pengguna.
+- Mengubah nama.
+- Melihat informasi usaha.
+- Mengubah nama usaha (Owner).
+- Mengubah password.
+- Logout.
+
+---
+
+# BAB IV — KEBUTUHAN FUNGSIONAL
+
+| Kode | Kebutuhan |
+|---|---|
+| FR-01 | Registrasi dan login pengguna |
+| FR-02 | Pembuatan usaha otomatis |
+| FR-03 | Pengelolaan profil pengguna |
+| FR-04 | Pengelolaan kategori produk |
+| FR-05 | Penambahan dan pengubahan produk |
+| FR-06 | Penyimpanan harga modal |
+| FR-07 | Penyimpanan harga jual |
+| FR-08 | Perhitungan keuntungan per unit |
+| FR-09 | Perhitungan margin keuntungan |
+| FR-10 | Pengelolaan stok barang |
+| FR-11 | Pencatatan perubahan stok |
+| FR-12 | Pencarian dan filter produk |
+| FR-13 | Keranjang belanja |
+| FR-14 | Perhitungan subtotal dan total |
+| FR-15 | Pembayaran tunai |
+| FR-16 | Pencatatan pembayaran QRIS |
+| FR-17 | Perhitungan kembalian |
+| FR-18 | Penyimpanan transaksi |
+| FR-19 | Penyimpanan snapshot modal produk |
+| FR-20 | Perhitungan keuntungan per transaksi |
+| FR-21 | Pengurangan stok otomatis |
+| FR-22 | Pembuatan struk |
+| FR-23 | Riwayat transaksi |
+| FR-24 | Laporan penjualan harian |
+| FR-25 | Laporan mingguan dan bulanan |
+| FR-26 | Perhitungan keuntungan kotor |
+| FR-27 | Pengelolaan biaya operasional |
+| FR-28 | Perhitungan keuntungan bersih |
+| FR-29 | Grafik penjualan dan keuntungan |
+| FR-30 | Laporan produk terlaris |
+| FR-31 | Manajemen akun kasir |
+| FR-32 | Pembatasan hak akses Owner dan Cashier |
+| FR-33 | Pemisahan data antarusaha |
+| FR-34 | Reset password |
+| FR-35 | Logout |
+| FR-36 | Filter laporan berdasarkan tanggal |
+
+---
+
+# BAB V — KEBUTUHAN NON-FUNGSIONAL
+
+| Aspek | Ketentuan |
+|---|---|
+| Platform | Android |
+| Bahasa pemrograman | Dart |
+| Framework | Flutter |
+| Backend | Supabase |
+| Database | PostgreSQL |
+| Authentication | Supabase Auth |
+| Keamanan | Row Level Security (RLS) dan pembatasan role |
+| UI/UX | Modern, minimalis, konsisten |
+| Bahasa | Indonesia |
+| Mata uang | Rupiah |
+| Zona waktu | Asia/Jakarta |
+| Koneksi | Internet diperlukan untuk sinkronisasi |
+| Performa | Navigasi dan transaksi harus responsif |
+| Integritas data | Transaksi dan pengurangan stok harus atomik |
+| Penyimpanan waktu | TIMESTAMPTZ |
+| Validasi | Input harus divalidasi pada frontend dan backend |
+| Keandalan | Gagal menyimpan transaksi tidak boleh mengurangi stok |
+| Privasi | Modal dan keuntungan hanya dapat diakses Owner |
+
+---
+
+# BAB VI — STRUKTUR DATABASE SUPABASE
+
+Gunakan struktur database yang sudah tersedia sebagai dasar. Jangan menghapus atau membuat ulang tabel tanpa memeriksa skema dan dependensinya.
+
+## 6.1 Tabel Profiles
+
+Kolom utama:
+- id
+- nama
+- email
+- role
+- created_at
+
+Digunakan untuk menyimpan identitas pengguna.
+
+## 6.2 Tabel Businesses
+
+Kolom utama:
+- id
+- nama_usaha
+- pemilik_id
+- created_at
+
+Digunakan untuk menyimpan identitas usaha.
+
+## 6.3 Tabel Business Members
+
+Kolom utama:
+- id
+- business_id
+- user_id
+- role
+- created_at
+
+Role keanggotaan:
+- owner
+- cashier
+
+Role keanggotaan usaha menjadi sumber utama penentuan akses fitur.
+
+## 6.4 Tabel Categories
+
+Kolom utama:
+- id
+- business_id
+- nama
+- created_at
+
+## 6.5 Tabel Products
+
+Kolom utama:
+- id
+- business_id
+- kategori_id
+- nama
+- harga_beli
+- harga_jual
+- stok
+- satuan
+- gambar_url
+- created_at
+
+Keterangan:
+- `harga_beli` merupakan harga modal.
+- `harga_jual` merupakan harga jual.
+- Keuntungan per unit dapat dihitung dari selisih keduanya.
+
+## 6.6 Tabel Transactions
+
+Kolom utama:
+- id
+- business_id
+- user_id
+- total
+- dibayar
+- kembalian
+- metode_pembayaran
+- tanggal
+
+Tambahkan status transaksi jika belum tersedia, agar sistem dapat membedakan transaksi berhasil, gagal, dan dibatalkan.
+
+## 6.7 Tabel Transaction Details
+
+Kolom utama:
+- id
+- transaction_id
+- product_id
+- nama_produk
+- harga
+- jumlah
+- subtotal
+
+Tambahan yang diperlukan:
+- harga_modal
+- keuntungan
+
+Kolom `harga_modal` menyimpan harga modal ketika transaksi terjadi.
+
+Keuntungan dihitung menggunakan data historis transaksi, bukan modal produk terkini.
+
+## 6.8 Tabel Stock Movements
+
+Kolom utama:
+- id
+- business_id
+- product_id
+- user_id
+- jenis
+- jumlah
+- keterangan
+- tanggal
+
+## 6.9 Tabel Expenses
+
+Tabel untuk biaya operasional.
+
+Kolom yang direncanakan:
+- id
+- business_id
+- user_id
+- nama_pengeluaran
+- kategori
+- jumlah
+- keterangan
+- tanggal
+- created_at
+
+Tabel ini perlu dibuat jika belum tersedia.
+
+## 6.10 Aturan Keamanan Database
+
+- Aktifkan RLS pada tabel yang diakses aplikasi.
+- Owner hanya dapat mengakses data usahanya.
+- Cashier hanya dapat mengakses data sesuai izin.
+- Cashier tidak boleh dapat membaca harga modal atau keuntungan melalui API.
+- Validasi `business_id` harus dilakukan di backend.
+- Gunakan fungsi database atau RPC yang aman untuk menyimpan transaksi dan memperbarui stok secara atomik.
+- Jangan menaruh service role key atau database password di aplikasi Flutter.
+- Jangan menghapus data historis yang masih dibutuhkan laporan.
+
+---
+
+# BAB VII — ALUR BISNIS APLIKASI
+
+## 7.1 Alur Registrasi
+
+Mulai → Registrasi → Validasi Data → Pembuatan Akun → Pembuatan Usaha → Penetapan Role Owner → Verifikasi Email (jika diperlukan) → Login → Dashboard Owner.
+
+## 7.2 Alur Penambahan Produk
+
+Owner Login → Menu Produk → Tambah Produk → Isi Nama, Kategori, Modal, Harga Jual, Stok → Sistem Menghitung Estimasi Keuntungan → Simpan ke Database.
+
+## 7.3 Alur Transaksi
+
+Kasir Login → Pilih Produk → Masukkan Jumlah → Keranjang → Hitung Total → Pilih Pembayaran → Konfirmasi → Simpan Transaksi dan Kurangi Stok → Tampilkan Struk.
+
+Di backend, sistem sekaligus menyimpan modal historis setiap item dan menghitung keuntungan transaksi.
+
+## 7.4 Alur Laporan Keuntungan
+
+Owner Login → Menu Laporan → Pilih Periode → Ambil Transaksi Berhasil → Hitung Total Penjualan → Hitung Total Modal Terjual → Hitung Keuntungan Kotor → Kurangi Biaya Operasional → Tampilkan Keuntungan Bersih.
+
+---
+
+# BAB VIII — DESAIN UI/UX FIGMA
+
+## 8.1 Konsep Visual
+
+Desain KedaiQyu harus menggunakan gaya modern, premium, sederhana, dan profesional.
+
+Aplikasi ditujukan bagi pengguna toko sembako sehingga antarmuka harus mudah dipahami tanpa membutuhkan pengetahuan teknis.
+
+### Color Palette
+
+| Nama | Hex |
+|---|---|
+| Primary | #526D88 |
+| Secondary | #7894AE |
+| Soft Blue | #E5EDF4 |
+| Background | #F6F8FA |
+| Dark Navy | #253746 |
+| White | #FFFFFF |
+| Success | #388568 |
+| Warning | #D69A42 |
+| Error | #C65D5D |
+
+### Tipografi
+
+Gunakan Inter atau Poppins.
+
+- Judul utama: Bold.
+- Judul bagian: Semibold.
+- Teks isi: Regular.
+- Angka transaksi: Semibold/Bold.
+- Informasi pendukung: Regular dengan warna sekunder.
+
+### Komponen Desain
+
+- Rounded cards.
+- Subtle shadows.
+- Bottom navigation.
+- Search bar.
+- Category chips.
+- Form input.
+- Primary dan secondary buttons.
+- Confirmation dialog.
+- Snackbar.
+- Loading indicator.
+- Empty state.
+- Error state.
+- Grafik penjualan.
+- Kartu ringkasan keuangan.
+
+Gunakan frame referensi Android 390 px dan desain responsif untuk berbagai ukuran layar.
+
+## 8.2 Daftar Halaman Figma
+
+Desain Figma harus memiliki halaman berikut.
+
+| No. | Halaman | Pengguna |
+|---|---|---|
+| 1 | Splash Screen | Semua |
+| 2 | Login | Semua |
+| 3 | Registrasi | Owner baru |
+| 4 | Lupa / Reset Password | Semua |
+| 5 | Dashboard Owner | Owner |
+| 6 | Dashboard Cashier | Cashier |
+| 7 | Daftar Produk | Owner |
+| 8 | Tambah / Edit Produk | Owner |
+| 9 | Manajemen Kategori | Owner |
+| 10 | Manajemen Stok | Owner |
+| 11 | Kasir / POS | Owner dan Cashier |
+| 12 | Keranjang Belanja | Owner dan Cashier |
+| 13 | Pembayaran | Owner dan Cashier |
+| 14 | Transaksi Berhasil | Owner dan Cashier |
+| 15 | Struk Transaksi | Owner dan Cashier |
+| 16 | Riwayat Transaksi | Sesuai izin |
+| 17 | Detail Transaksi | Sesuai izin |
+| 18 | Laporan Penjualan | Owner |
+| 19 | Detail Keuntungan | Owner |
+| 20 | Biaya Operasional | Owner |
+| 21 | Manajemen Kasir | Owner |
+| 22 | Tambah / Kelola Kasir | Owner |
+| 23 | Profil dan Pengaturan | Semua |
+
+## 8.3 Ketentuan Desain Halaman Produk
+
+Pada halaman Tambah/Edit Produk, tampilkan field:
+
+- Nama Produk
+- Kategori
+- Foto Produk
+- Harga Modal
+- Harga Jual
+- Jumlah Stok
+- Satuan
+
+Tambahkan kartu ringkasan otomatis:
+
+**Estimasi Keuntungan per Unit**
+
+Contoh:
+- Modal: Rp15.000
+- Harga Jual: Rp18.000
+- Keuntungan: Rp3.000
+- Margin: 16,67%
+
+Gunakan warna hijau untuk keuntungan positif dan warna merah untuk kerugian.
+
+## 8.4 Ketentuan Desain Halaman POS
+
+Desain halaman POS harus mengutamakan kecepatan transaksi.
+
+Komponen:
+- Search produk.
+- Filter kategori.
+- Daftar produk.
+- Tombol tambah keranjang.
+- Pengaturan jumlah.
+- Total belanja.
+- Tombol Bayar.
+
+Cashier tidak boleh melihat modal atau keuntungan.
+
+Owner dapat melihat informasi keuntungan melalui tampilan khusus yang tidak mengganggu proses transaksi.
+
+## 8.5 Ketentuan Desain Halaman Laporan
+
+Halaman laporan menggunakan kartu ringkasan keuangan.
+
+Kartu utama:
+- Total Penjualan
+- Total Modal Terjual
+- Keuntungan Kotor
+- Biaya Operasional
+- Keuntungan Bersih
+- Total Transaksi
+
+Tampilkan:
+- Grafik penjualan.
+- Grafik keuntungan.
+- Filter tanggal.
+- Daftar produk terlaris.
+- Daftar produk paling menguntungkan.
+
+Gunakan warna hijau untuk keuntungan positif dan merah untuk nilai kerugian.
+
+## 8.6 Konsistensi dengan Figma
+
+Implementasi Flutter harus mengikuti desain Figma yang telah disetujui.
+
+Ketentuan:
+- Gunakan nama KedaiQyu pada semua halaman.
+- Pertahankan palet Dusty Blue.
+- Gunakan komponen yang konsisten.
+- Sesuaikan ikon, jarak, ukuran teks, dan tata letak.
+- Gunakan bahasa Indonesia pada seluruh antarmuka.
+- Gunakan data Supabase untuk konten dinamis.
+- Jangan mengganti desain menjadi template dashboard generik.
+- Pastikan setiap tombol dan navigasi mempunyai fungsi.
+
+---
+
+# BAB IX — PRIORITAS PENGEMBANGAN
+
+## Prioritas 1 — MVP Wajib
+
+- Login dan registrasi.
+- Pemisahan role Owner/Cashier.
+- Dashboard.
+- Manajemen produk.
+- Harga modal dan harga jual.
+- Perhitungan keuntungan produk.
+- Manajemen stok dasar.
+- Transaksi penjualan.
+- Pembayaran tunai.
+- Penyimpanan transaksi.
+- Pengurangan stok otomatis.
+- Riwayat transaksi.
+- Laporan keuntungan harian.
+- Keamanan dan pemisahan data usaha.
+
+## Prioritas 2 — Fitur Pendukung
+
+- Pencatatan QRIS.
+- Biaya operasional.
+- Keuntungan bersih.
+- Grafik mingguan dan bulanan.
+- Manajemen kasir.
+- Struk digital.
+- Produk terlaris.
+- Peringatan stok menipis.
+
+## Prioritas 3 — Pengembangan Lanjutan
+
+- Cetak struk melalui printer Bluetooth.
+- Ekspor laporan.
+- Barcode scanner.
+- Notifikasi stok.
+- Dukungan transaksi offline.
+- Integrasi payment gateway.
+
+---
+
+# BAB X — KRITERIA PENERIMAAN (ACCEPTANCE CRITERIA)
+
+Aplikasi dianggap memenuhi kebutuhan utama jika:
+
+1. Pengguna baru dapat mendaftar sebagai Owner.
+2. Data usaha otomatis terhubung dengan Owner.
+3. Owner dan Cashier dapat login sesuai hak akses.
+4. Owner dapat menambahkan produk dengan harga modal dan harga jual.
+5. Sistem menghitung keuntungan per produk dengan benar.
+6. Kasir dapat melakukan transaksi tanpa melihat modal.
+7. Sistem menghitung total belanja dan kembalian dengan benar.
+8. Transaksi berhasil tersimpan di Supabase.
+9. Stok berkurang sesuai jumlah barang terjual.
+10. Transaksi yang gagal tidak menyebabkan perubahan stok.
+11. Harga modal historis tersimpan pada detail transaksi.
+12. Laporan keuntungan harian sesuai transaksi berhasil.
+13. Keuntungan bersih memperhitungkan biaya operasional yang tercatat.
+14. Perubahan harga modal tidak mengubah laporan transaksi sebelumnya.
+15. Owner tidak dapat mengakses data usaha lain.
+16. Cashier tidak dapat membaca informasi modal dan keuntungan melalui akses langsung ke backend.
+17. Tampilan Flutter konsisten dengan desain Figma.
+18. Aplikasi dapat dijalankan pada perangkat Android.
+
+---
+
+# BAB XI — INSTRUKSI IMPLEMENTASI UNTUK ANTIGRAVITY AI
+
+## 11.1 Tujuan
+
+Bangun aplikasi Android KedaiQyu menggunakan Flutter dan Supabase berdasarkan seluruh PRD ini serta desain UI/UX Figma yang disediakan.
+
+Aplikasi harus memiliki fitur yang benar-benar berfungsi, bukan hanya mockup atau halaman statis.
+
+## 11.2 Aturan Utama
+
+1. **Gunakan proyek Flutter yang sudah ada.** Jangan membuat proyek baru tanpa instruksi.
+2. Periksa struktur folder, dependensi, konfigurasi Supabase, dan kode yang tersedia.
+3. Pertahankan konfigurasi Supabase yang benar.
+4. Jangan menghapus database atau tabel yang sudah ada.
+5. Jangan membuat ulang fitur yang sudah berfungsi tanpa alasan.
+6. Gunakan desain Figma sebagai acuan visual utama.
+7. Gunakan PRD ini sebagai acuan fungsi dan aturan bisnis.
+8. Jika desain Figma belum mencakup suatu fitur, buat tampilan tambahan yang konsisten dengan design system.
+9. Gunakan bahasa Indonesia pada aplikasi.
+10. Terapkan keamanan Supabase secara benar.
+11. Hindari hardcoded data usaha, harga, transaksi, dan laporan.
+12. Gunakan pemisahan service, model, screen, dan widget agar kode mudah dikelola.
+13. Pastikan aplikasi dapat dikompilasi.
+14. Jangan menampilkan data modal kepada Cashier.
+15. Uji alur transaksi dan perhitungan keuntungan menggunakan data contoh.
+
+## 11.3 Urutan Pengerjaan
+
+**Tahap 1 — Audit Proyek**
+
+Periksa:
+- Struktur Flutter.
+- `main.dart`.
+- Tema aplikasi.
+- AuthService.
+- Login dan registrasi.
+- Konfigurasi Supabase.
+- Skema database.
+- RLS.
+- Navigasi.
+- Kesesuaian desain Figma.
+
+Identifikasi masalah sebelum mengubah kode.
+
+**Tahap 2 — Authentication dan Role**
+
+Selesaikan login, registrasi, reset password, pemisahan Owner/Cashier, serta pembatasan data usaha.
+
+**Tahap 3 — Produk dan Stok**
+
+Implementasikan kategori, produk, harga modal, harga jual, keuntungan produk, dan stok.
+
+**Tahap 4 — POS dan Pembayaran**
+
+Implementasikan pencarian produk, keranjang, checkout, pembayaran, penyimpanan transaksi, dan pengurangan stok.
+
+**Tahap 5 — Perhitungan Keuntungan**
+
+Implementasikan snapshot harga modal, keuntungan per item, dan keuntungan total transaksi.
+
+**Tahap 6 — Laporan Keuangan**
+
+Implementasikan omzet, modal terjual, keuntungan kotor, biaya operasional, keuntungan bersih, dan filter periode.
+
+**Tahap 7 — Manajemen Kasir**
+
+Implementasikan pengelolaan karyawan dan hak akses.
+
+**Tahap 8 — Penyempurnaan UI/UX**
+
+Samakan seluruh halaman dengan Figma, perbaiki responsivitas, dan tambahkan loading, empty, serta error states.
+
+**Tahap 9 — Pengujian**
+
+Uji seluruh fitur, terutama:
+- Login dan registrasi.
+- Hak akses.
+- Perhitungan modal.
+- Perhitungan keuntungan.
+- Transaksi.
+- Stok.
+- Laporan.
+- Pemisahan data antartoko.
+- Kompilasi Android.
+
+## 11.4 Hasil Akhir yang Diharapkan
+
+- Aplikasi Flutter Android KedaiQyu yang dapat dijalankan.
+- Seluruh fitur MVP berfungsi.
+- Backend Supabase terintegrasi.
+- Data usaha terisolasi.
+- UI/UX konsisten dengan Figma.
+- Perhitungan modal dan keuntungan akurat.
+- Laporan harian berfungsi.
+- Kode terstruktur dan mudah dikembangkan.
+- Tidak terdapat error kompilasi atau error runtime pada alur utama.
+
+---
+
+# BAB XII — KESIMPULAN
+
+KedaiQyu merupakan aplikasi mobile Point of Sale (POS) yang dirancang untuk membantu pemilik toko sembako mengelola kegiatan penjualan secara digital.
+
+Aplikasi menyediakan pengelolaan produk, kategori, stok, transaksi, pembayaran, laporan keuangan, dan manajemen kasir.
+
+Fitur unggulan KedaiQyu adalah perhitungan keuntungan otomatis berdasarkan harga modal dan harga jual setiap produk. Setiap transaksi yang berhasil akan memperbarui stok serta menghasilkan data keuntungan yang digunakan dalam laporan harian, mingguan, dan bulanan.
+
+Dengan menggunakan Flutter, Supabase, dan desain UI/UX Figma yang konsisten, KedaiQyu ditargetkan menjadi aplikasi kasir yang modern, praktis, aman, dan mudah digunakan oleh pemilik maupun karyawan toko sembako.
+
+**Dokumen ini menjadi acuan utama pengembangan KedaiQyu menggunakan Antigravity AI.**
