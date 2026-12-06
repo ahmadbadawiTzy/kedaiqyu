@@ -1,4 +1,5 @@
-﻿import 'dart:math';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,66 +19,50 @@ class AuthService {
 
   User? get currentUser => _supabase.auth.currentUser;
 
-  Future<bool> signUp({
+  Future<void> signUp({
     required String nama,
     required String email,
     required String password,
     required String namaUsaha,
   }) async {
-    try {
-      final response = await _supabase.auth.signUp(
-        email: email.trim(),
-        password: password,
-        data: {
-          'nama': nama.trim(),
-          'business_name': namaUsaha.trim(),
-          'role': 'owner',
-        },
+    final cleanEmail = email.trim().toLowerCase();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(cleanEmail) ||
+        cleanEmail.endsWith('@cashier.kedaiqyu.app') ||
+        cleanEmail.endsWith('@cashier.kedaiqyu.local')) {
+      throw const AuthException('Gunakan alamat email pribadi yang valid.');
+    }
+    if (password.length < 6) {
+      throw const AuthException('Password minimal 6 karakter.');
+    }
+    if (nama.trim().isEmpty || namaUsaha.trim().isEmpty) {
+      throw const AuthException('Nama dan nama usaha wajib diisi.');
+    }
+
+    final response = await _supabase.auth.signUp(
+      email: cleanEmail,
+      password: password,
+      data: {'nama': nama.trim(), 'business_name': namaUsaha.trim()},
+    );
+    final user = response.user;
+    if (user?.identities?.isEmpty == true) {
+      throw const AuthException('Email sudah terdaftar. Silakan login.');
+    }
+    if (response.session == null || user == null) {
+      throw const AuthException(
+        'Sesi belum tersedia. Hubungi pengelola KedaiQyu.',
       );
+    }
 
-      if (response.user == null) {
-        throw Exception('Pendaftaran gagal.');
-      }
-      final identities = response.user!.identities;
-      if (identities != null && identities.isEmpty) {
-        throw Exception('Email sudah terdaftar. Silakan login.');
-      }
-
-      // Jika sesi langsung aktif, buat profil + usaha via RPC (aman dari duplikasi)
-      if (response.session != null) {
-        try {
-          await _supabase.rpc(
-            'create_business_for_current_user',
-            params: {'p_nama_usaha': namaUsaha.trim(), 'p_nama': nama.trim()},
-          );
-        } catch (_) {
-          // fallback minimal: pastikan profil/usaha ada tanpa bergantung RPC
-          await _ensureOwnerBootstrapFallback(
-            user: response.user!,
-            nama: nama.trim(),
-            email: email.trim(),
-            namaUsaha: namaUsaha.trim(),
-          );
-        }
-      }
-
-      return response.session != null;
-    } on AuthException catch (e) {
-      final msg = e.message.toLowerCase();
-      if (msg.contains('already') ||
-          msg.contains('registered') ||
-          msg.contains('exists')) {
-        throw Exception('Email sudah terdaftar. Silakan login.');
-      }
-      if (msg.contains('password')) {
-        throw Exception(
-          'Password tidak memenuhi syarat keamanan. Gunakan minimal 6 karakter.',
-        );
-      }
-      if (msg.contains('valid email')) {
-        throw Exception('Format email tidak valid.');
-      }
-      throw Exception(e.message);
+    final business = await ensureBusinessForUser(
+      user: user,
+      nama: nama,
+      namaUsaha: namaUsaha,
+    );
+    if (business == null) {
+      await signOut();
+      throw const AuthException(
+        'Akun berhasil dibuat, tetapi usaha belum siap. Silakan login untuk mencoba lagi.',
+      );
     }
   }
 
@@ -89,42 +74,7 @@ class AuthService {
       email: email.trim(),
       password: password,
     );
-    // Setelah login, jika owner baru dan belum punya usaha (kasus verifikasi email), coba buat
-    if (res.user != null) {
-      try {
-        final meta = res.user!.userMetadata ?? {};
-        final role = (meta['role']?.toString() ?? '').toLowerCase();
-        final bizName = meta['business_name']?.toString();
-        final nama = meta['nama']?.toString();
-        if (role == 'owner' && bizName != null && bizName.trim().isNotEmpty) {
-          try {
-            await _supabase.rpc(
-              'create_business_for_current_user',
-              params: {'p_nama_usaha': bizName.trim(), 'p_nama': nama},
-            );
-          } catch (_) {
-            await _ensureOwnerBootstrapFallback(
-              user: res.user!,
-              nama:
-                  (nama ??
-                          meta['nama'] ??
-                          res.user!.email?.split('@').first ??
-                          'Pengguna')
-                      .toString()
-                      .trim(),
-              email: res.user!.email ?? email.trim(),
-              namaUsaha: bizName.trim(),
-            );
-          }
-        } else {
-          await ensureProfile();
-        }
-      } catch (_) {
-        try {
-          await ensureProfile();
-        } catch (_) {}
-      }
-    }
+    await ensureProfile();
     return res;
   }
 
@@ -166,9 +116,11 @@ class AuthService {
     if (u == null) return null;
 
     final meta = u.userMetadata ?? {};
-    final rawRole = (meta['role']?.toString() ?? '').toLowerCase();
-    final isCashier = rawRole == 'cashier' || rawRole == 'kasir';
-    if (isCashier) return null;
+    final email = u.email?.toLowerCase() ?? '';
+    if (email.endsWith('@cashier.kedaiqyu.app') ||
+        email.endsWith('@cashier.kedaiqyu.local')) {
+      return null;
+    }
 
     final bizName = (namaUsaha != null && namaUsaha.trim().isNotEmpty)
         ? namaUsaha.trim()
@@ -210,15 +162,6 @@ class AuthService {
         'pemilik_id': u.id,
       });
 
-      await _supabase.from('business_members').upsert({
-        'business_id': newId,
-        'user_id': u.id,
-        'role': 'owner',
-      });
-
-      // profiles.business_id dikunci oleh trigger; membership di atas adalah
-      // sumber kebenaran dan sudah cukup untuk getCurrentBusinessId().
-
       _lastEnsureError = null;
       return newId;
     } on PostgrestException catch (e) {
@@ -230,17 +173,34 @@ class AuthService {
     return null;
   }
 
-  Future<void> _ensureOwnerBootstrapFallback({
-    required User user,
-    required String nama,
-    required String email,
-    required String namaUsaha,
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
   }) async {
-    await ensureBusinessForUser(user: user, namaUsaha: namaUsaha, nama: nama);
-  }
-
-  Future<void> sendPasswordReset(String email) async {
-    await _supabase.auth.resetPasswordForEmail(email.trim());
+    final user = _supabase.auth.currentUser;
+    final email = user?.email;
+    if (_supabase.auth.currentSession == null ||
+        user == null ||
+        email == null) {
+      throw const AuthException('Sesi berakhir. Silakan masuk kembali.');
+    }
+    if (currentPassword.isEmpty || newPassword.length < 6) {
+      throw const AuthException(
+        'Isi password saat ini dan minimal 6 karakter untuk password baru.',
+      );
+    }
+    final authenticated = await _supabase.auth.signInWithPassword(
+      email: email,
+      password: currentPassword,
+    );
+    if (authenticated.user?.id != user.id ||
+        authenticated.session == null ||
+        _supabase.auth.currentUser?.id != user.id) {
+      throw const AuthException('Sesi berubah. Silakan masuk kembali.');
+    }
+    await _supabase.auth.updateUser(
+      UserAttributes(password: newPassword, currentPassword: currentPassword),
+    );
   }
 
   Future<Map<String, dynamic>?> getCurrentUserProfile() async {
@@ -294,19 +254,6 @@ class AuthService {
       }
     } catch (_) {}
 
-    // 3. Fallback profil lama
-    try {
-      final p = await _supabase
-          .from('profiles')
-          .select('business_id')
-          .eq('id', user.id)
-          .maybeSingle();
-      if (p != null && p['business_id'] != null) {
-        return p['business_id'].toString();
-      }
-    } catch (_) {}
-
-    // 4. Jika belum ada usaha dan user adalah Owner, buatkan secara otomatis
     if (autoCreateIfOwner) {
       try {
         final created = await ensureBusinessForUser(user: user);
@@ -336,20 +283,9 @@ class AuthService {
             .maybeSingle();
         if (data != null && data['role'] != null) {
           final r = data['role'].toString().toLowerCase();
-          if (r == 'owner' || r == 'admin' || r == 'pemilik') return 'owner';
+          if (r == 'owner') return 'owner';
           if (r == 'cashier' || r == 'kasir') return 'cashier';
         }
-      } catch (_) {}
-
-      // cek apakah pemilik langsung di tabel businesses
-      try {
-        final b = await _supabase
-            .from('businesses')
-            .select('id')
-            .eq('id', bizId)
-            .eq('pemilik_id', user.id)
-            .maybeSingle();
-        if (b != null) return 'owner';
       } catch (_) {}
     }
 
@@ -396,6 +332,17 @@ class AuthService {
       'email': user.email ?? '-',
       'role': role, // owner | cashier
     };
+  }
+
+  Future<Map<String, dynamic>> checkCashierInvitation(
+    String code, {
+    required bool confirm,
+  }) async {
+    final result = await _supabase.rpc(
+      'redeem_cashier_invitation',
+      params: {'p_code': code, 'p_confirm': confirm},
+    );
+    return Map<String, dynamic>.from(result as Map);
   }
 
   Future<void> signOut() async {
@@ -448,210 +395,63 @@ class MemberService {
     }
   }
 
+  Future<List<Map<String, dynamic>>> getCashierInvitations() async {
+    final businessId = await _getBusinessId();
+    if (businessId == null) throw Exception('Usaha tidak ditemukan.');
+    final rows = await _supabase.rpc(
+      'list_cashier_invitations',
+      params: {'p_business_id': businessId},
+    ) as List;
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
   Future<String> createCashierAccount({
     required String nama,
     required String username,
     required String password,
   }) async {
     final businessId = await _getBusinessId();
-    if (businessId == null) throw Exception('Usaha tidak ditemukan');
-    
-    // Normalisasi username: bebas karakter apa saja
-    var uname = username.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    if (uname.isEmpty) uname = 'kasir';
-
-    // Jangan pernah memalsukan password. Validasi apa adanya agar kasir tidak
-    // terkunci dari akun yang sebenarnya dibuat dengan password berbeda.
-    final effectivePassword = password.trim();
-    if (effectivePassword.length < 6) {
+    if (businessId == null) throw Exception('Usaha tidak ditemukan.');
+    final cleanUsername = username.trim().toLowerCase();
+    if (!RegExp(r'^[a-z0-9._-]{3,40}$').hasMatch(cleanUsername)) {
+      throw Exception(
+        'Username harus berisi 3–40 huruf, angka, titik, garis bawah atau tanda hubung.',
+      );
+    }
+    if (password.length < 6) {
       throw Exception('Password kasir minimal 6 karakter.');
     }
-    final displayName = nama.trim().isEmpty ? username.trim() : nama.trim();
-
-    // 1. Coba buat via RPC jika ada
-    try {
-      final resRpc = await _supabase.rpc(
-        'create_cashier_account',
-        params: {
-          'p_business_id': businessId,
-          'p_username': uname,
-          'p_password': effectivePassword,
-          'p_nama': displayName,
-        },
-      );
-      if (resRpc != null) {
-        return 'Akun kasir "$username" berhasil dibuat. '
-            'Kasir dapat langsung login dengan username "$username" dan password tersebut.';
-      }
-    } catch (e) {
-      // Hanya jatuh ke fallback bila RPC memang belum dipasang. Error izin
-      // atau validasi dari server harus dilaporkan apa adanya, bukan ditelan.
-      final msg = e.toString().toLowerCase();
-      final rpcMissing = msg.contains('does not exist') ||
-          msg.contains('could not find the function') ||
-          msg.contains('schema cache');
-      if (!rpcMissing) {
-        throw Exception(
-          'Gagal membuat akun kasir: ${e.toString().replaceFirst('Exception: ', '')}',
-        );
-      }
+    final result = await _supabase.rpc(
+      'create_cashier_account',
+      params: {
+        'p_business_id': businessId,
+        'p_username': cleanUsername,
+        'p_password': password,
+        'p_nama': nama.trim().isEmpty ? cleanUsername : nama.trim(),
+      },
+    ) as Map;
+    final code = result['code'] as String?;
+    if (code == null) {
+      throw Exception('Kode undangan belum tersedia di server.');
     }
-
-    // 2. Fallback: Menggunakan Supabase Auth Client
-    final ownerSession = _supabase.auth.currentSession;
-    final ownerUser = _supabase.auth.currentUser;
-    final ownerRefresh = ownerSession?.refreshToken;
-    final ownerAccess = ownerSession?.accessToken;
-    if (ownerSession == null || ownerUser == null || ownerRefresh == null) {
-      throw Exception('Sesi owner tidak ditemukan. Silakan login ulang.');
-    }
-
-    Future<void> restoreOwnerSession() async {
-      try {
-        final currentId = _supabase.auth.currentUser?.id;
-        if (currentId == ownerUser.id) return;
-      } catch (_) {}
-      try {
-        await _supabase.auth.setSession(ownerRefresh);
-      } catch (_) {
-        try {
-          if (ownerAccess != null) {
-            await _supabase.auth.setSession(ownerAccess);
-          }
-        } catch (_) {}
-      }
-      try {
-        await _supabase.auth.refreshSession();
-      } catch (_) {}
-    }
-
-    // Email internal deterministik: '<username>@cashier.kedaiqyu.app'.
-    // Jangan membuat varian acak—login kasir hanya menurunkan email dari
-    // username, sehingga akun bervarian tidak akan pernah bisa login.
-    final candEmail = '$uname@cashier.kedaiqyu.app';
-
-    AuthResponse res;
-    try {
-      res = await _supabase.auth.signUp(
-        email: candEmail,
-        password: effectivePassword,
-        data: {
-          'nama': displayName,
-          'username': uname,
-          'role': 'cashier',
-          'business_id': businessId,
-        },
-      );
-    } catch (e) {
-      await restoreOwnerSession();
-      rethrow;
-    }
-
-    await restoreOwnerSession();
-
-    final newUser = res.user;
-    final gotSession = res.session != null;
-    final identitiesEmpty = newUser?.identities?.isEmpty ?? true;
-
-    if (newUser == null || identitiesEmpty) {
-      throw Exception(
-        'Username "$uname" sudah digunakan. Gunakan username lain atau '
-        'jalankan script "setup_cashier_function.sql" di Supabase.',
-      );
-    }
-
-    // Tanpa sesi berarti email internal butuh konfirmasi. Akun tidak akan bisa
-    // login dan upsert profil/keanggotaan akan diblokir RLS, jadi jangan klaim sukses.
-    if (!gotSession) {
-      throw Exception(
-        'Akun kasir dibuat tetapi belum terkonfirmasi sehingga tidak bisa login. '
-        'Aktifkan "Auto Confirm" di Supabase Auth atau jalankan script '
-        '"setup_cashier_function.sql" agar kasir dapat langsung login.',
-      );
-    }
-
-    // Kembali ke sesi owner sebelum menautkan membership. Policy INSERT
-    // business_members hanya mengizinkan owner, jadi upsert harus dijalankan
-    // sebagai owner—bukan sebagai kasir yang baru dibuat.
-    await restoreOwnerSession();
-
-    try {
-      await _supabase.from('business_members').upsert({
-        'business_id': businessId,
-        'user_id': newUser.id,
-        'role': 'cashier',
-      });
-    } on PostgrestException catch (e) {
-      throw Exception(
-        'Akun kasir dibuat tetapi gagal ditautkan ke toko: ${e.message}. '
-        'Jalankan script "setup_cashier_function.sql" di Supabase.',
-      );
-    } catch (e) {
-      throw Exception(
-        'Akun kasir dibuat tetapi gagal ditautkan ke toko: '
-        '${e.toString().replaceFirst('Exception: ', '')}.',
-      );
-    }
-
-    // Profil hanya pelengkap tampilan; role/business_id tidak ditulis klien.
-    try {
-      await _supabase.from('profiles').upsert({
-        'id': newUser.id,
-        'nama': displayName,
-        'email': candEmail,
-      });
-    } catch (_) {}
-
-    return 'Akun kasir "$username" berhasil dibuat. '
-        'Kasir dapat login dengan username "$username" dan password tersebut.';
+    return code;
   }
 
-  Future<void> addCashierByEmail(String email) async {
+  Future<String?> manageCashierInvitation(
+    String userId, {
+    required bool cancel,
+  }) async {
     final businessId = await _getBusinessId();
-    if (businessId == null) throw Exception('Usaha tidak ditemukan');
-    final trimmed = email.trim();
-    if (trimmed.isEmpty || !trimmed.contains('@')) {
-      throw Exception('Email kasir tidak valid');
-    }
-    // Try RPC first
-    try {
-      await _supabase.rpc(
-        'add_cashier_to_business',
-        params: {'p_business_id': businessId, 'p_email': trimmed},
-      );
-      return;
-    } catch (e) {
-      final msg = e.toString();
-      // If RPC missing, try fallback via profiles lookup (may be blocked by RLS)
-      if (msg.contains('function') && msg.contains('does not exist')) {
-        await _fallbackAddCashier(businessId, trimmed);
-        return;
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> _fallbackAddCashier(String businessId, String email) async {
-    try {
-      final profile = await _supabase
-          .from('profiles')
-          .select('id,nama,email')
-          .ilike('email', email)
-          .maybeSingle();
-      if (profile == null) {
-        throw Exception(
-          'Akun dengan email tersebut belum ditemukan. Minta kasir mendaftar/login terlebih dahulu, atau terapkan SQL RPC add_cashier_to_business di Supabase.',
-        );
-      }
-      final userId = profile['id'].toString();
-      await _supabase.from('business_members').upsert({
-        'business_id': businessId,
-        'user_id': userId,
-        'role': 'cashier',
-      });
-    } catch (e) {
-      throw Exception(e.toString().replaceFirst('Exception: ', ''));
-    }
+    if (businessId == null) throw Exception('Usaha tidak ditemukan.');
+    final result = await _supabase.rpc(
+      'manage_cashier_invitation',
+      params: {
+        'p_business_id': businessId,
+        'p_user_id': userId,
+        'p_cancel': cancel,
+      },
+    ) as Map;
+    return result['code'] as String?;
   }
 
   Future<void> removeMember(String userId) async {
@@ -679,4 +479,3 @@ class MemberService {
     }
   }
 }
-

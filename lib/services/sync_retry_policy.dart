@@ -40,10 +40,7 @@ class SyncRetryPolicy {
     return true;
   }
 
-  static SyncRetryDecision onFailure({
-    required int attempts,
-    DateTime? now,
-  }) {
+  static SyncRetryDecision onFailure({required int attempts, DateTime? now}) {
     final nextAttempts = attempts + 1;
     final permanent = nextAttempts >= maxAttempts;
     final current = (now ?? DateTime.now()).toUtc();
@@ -54,9 +51,7 @@ class SyncRetryPolicy {
     return SyncRetryDecision(
       status: permanent ? 'sync_failed' : 'pending_sync',
       attempts: nextAttempts,
-      nextRetryAt: permanent
-          ? null
-          : current.add(Duration(seconds: backoff)),
+      nextRetryAt: permanent ? null : current.add(Duration(seconds: backoff)),
     );
   }
 }

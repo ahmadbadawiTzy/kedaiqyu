@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://mvbntwqjvdvzgcblmqug.supabase.co; form-action 'none'; base-uri 'none'">
+  <title>Privasi &amp; Hapus Akun | KedaiQyu</title>
+  <style>:root {
+  color-scheme: light;
+  font-family: "Aptos", "Segoe UI", system-ui, sans-serif;
+  color: #15233e;
+  background: #f4f7fd;
+  line-height: 1.6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.frame { width: min(100% - 2rem, 70rem); margin-inline: auto; }
+.site-header { background: #fff; border-bottom: 1px solid #d6e0f1; }
+.header-content, .brand, nav { display: flex; align-items: center; gap: 1rem; }
+.header-content { min-height: 4.5rem; justify-content: space-between; }
+.brand { gap: .55rem; font-size: 1.125rem; font-weight: 750; }
+.brand img { object-fit: contain; }
+header a { color: inherit; text-decoration: none; }
+nav { flex-wrap: wrap; gap: .5rem 1rem; }
+nav a:hover, .brand:hover { color: #1d4ed8; }
+.hero { padding-block: clamp(2.5rem, 8vw, 5.5rem) 2rem; border-bottom: 3px solid #2454bd; }
+h1 { font-size: clamp(2.25rem, 7vw, 4.6rem); letter-spacing: -.06em; line-height: 1.02; margin: 0; }
+.hero p { max-width: 38rem; margin: 1.15rem 0 0; color: #455676; }
+.content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 29rem); gap: clamp(1.5rem, 5vw, 4rem); padding-block: 2rem; align-items: start; }
+article section + section { border-top: 1px solid #d6e0f1; margin-top: 1.25rem; padding-top: 1.25rem; }
+h2, h3, p { margin: 0 0 .75rem; }
+h2 { font-size: 1.65rem; line-height: 1.2; }
+h3 { font-size: 1.08rem; line-height: 1.3; }
+ul { padding-inline-start: 1.2rem; }
+li + li { margin-top: .5rem; }
+.date { font-size: .9rem; color: #455676; margin-bottom: 1.4rem; }
+.account-panel { background: #fff; border: 1px solid #d6e0f1; border-radius: 1rem; padding: clamp(1.1rem, 4vw, 1.75rem); }
+.notice { border-left: 3px solid #b4232b; background: #fff2f2; padding: .75rem .9rem; }
+label { display: block; font-weight: 650; margin-top: 1rem; }
+input:not([type=checkbox]) { width: 100%; min-height: 2.75rem; margin-top: .3rem; padding: .55rem .7rem; border: 1px solid #8191aa; border-radius: .35rem; font: inherit; }
+.checkbox { display: flex; align-items: baseline; gap: .55rem; font-weight: 400; }
+.checkbox input { accent-color: #2454bd; }
+button { font: inherit; font-weight: 700; background: #2454bd; color: #fff; border: 0; border-radius: .4rem; padding: .6rem .9rem; margin-top: 1rem; cursor: pointer; }
+button.danger { background: #ae242c; }
+button:disabled { opacity: .65; cursor: wait; }
+.status-panel { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #d6e0f1; }
+a { color: #1d4ed8; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid #2454bd; outline-offset: 3px; }
+footer { color: #455676; border-top: 1px solid #d6e0f1; padding-block: 1.25rem 2rem; }
+@media (max-width: 48rem) { .content { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="frame header-content">
+      <a class="brand" href="#atas"><img width="42" height="42" src="logo.png" alt="">KedaiQyu</a>
+      <nav aria-label="Menu halaman">
+        <a href="#privasi">Privasi</a>
+        <a href="#hapus-akun">Hapus akun</a>
+      </nav>
+    </div>
+  </header>
+  <main id="atas" class="frame">
+    <div class="hero">
+      <h1>Privasi &amp;<br>penghapusan akun</h1>
+      <p>Ketahui cara KedaiQyu menangani data Anda dan cara menghapus akun.</p>
+    </div>
+    <div class="content">
+      <article id="privasi" aria-labelledby="policy-title">
+        <h2 id="policy-title">Kebijakan privasi</h2>
+        <p class="date">Diperbarui 6 Desember 2026</p>
+        <section>
+          <h3>Data yang dikumpulkan</h3>
+          <ul>
+            <li><strong>Akun.</strong> Nama, email, username kasir, dan peran Owner atau Kasir.</li>
+            <li><strong>Operasional toko.</strong> Nama usaha, kategori, produk, harga modal dan jual, stok, transaksi, serta pengeluaran yang Anda input.</li>
+            <li><strong>Foto.</strong> Foto produk yang Anda unggah disimpan di Supabase Storage. Foto bukti QRIS yang dipilih saat checkout hanya digunakan di perangkat untuk konfirmasi pembayaran.</li>
+            <li><strong>Data offline.</strong> Salinan data produk dan kategori serta antrean transaksi offline disimpan di perangkat. Transaksi dalam antrean dapat dikirim ke server saat koneksi tersedia.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Penggunaan dan penyimpanan data</h3>
+          <p>Data digunakan untuk fitur kasir, laporan, pencatatan stok, hak akses toko, dan sinkronisasi. Supabase menyimpan data akun dan operasional. Koneksi memakai HTTPS dan kebijakan akses membatasi data sesuai keanggotaan toko.</p>
+        </section>
+        <section>
+          <h3>Izin perangkat</h3>
+          <p>Internet dan status jaringan digunakan untuk masuk dan sinkronisasi. Kamera dan galeri digunakan saat Anda mengambil atau memilih foto produk atau bukti pembayaran.</p>
+        </section>
+        <section>
+          <h3>Hak Anda</h3>
+          <p>Anda dapat menghapus akun sendiri melalui formulir di halaman ini atau menu <strong>Profil &amp; Pengaturan → Hapus Akun</strong> di aplikasi. Untuk pertanyaan privasi, hubungi <a href="mailto:support@kedaiqyu.app">support@kedaiqyu.app</a>.</p>
+        </section>
+      </article>
+      <section id="hapus-akun" class="account-panel" aria-labelledby="deletion-title">
+        <h2 id="deletion-title">Hapus akun</h2>
+        <p>Masukkan email atau username kasir dan password saat ini, lalu konfirmasi. Backend memproses penghapusan langsung setelah verifikasi, tanpa persetujuan admin.</p>
+        <p class="notice"><strong>Penghapusan permanen.</strong> Akun login, profil, keanggotaan toko, undangan yang melekat pada akun, serta file yang dimiliki akun di Supabase Storage akan dihapus. Toko milik akun ini ikut dihapus jika tidak ada anggota, undangan, atau catatan operasional yang melibatkan akun lain atau tidak diketahui pemiliknya.</p>
+        <p>Untuk toko yang dipertahankan, tautan dari catatan transaksi, stok, dan pengeluaran ke akun yang dihapus dilepas. Akun lain tetap ada. Jika owner terakhir menghapus akun, toko bersama tersebut tidak lagi memiliki owner.</p>
+        <form id="deletion">
+          <label for="identifier">Email atau username kasir</label>
+          <input id="identifier" autocomplete="username" required maxlength="320">
+          <label for="password">Password saat ini</label>
+          <input id="password" type="password" autocomplete="current-password" required maxlength="1024">
+          <label class="checkbox"><input id="confirm" type="checkbox" required> Saya memahami bahwa penghapusan bersifat permanen.</label>
+          <button id="submit" class="danger" type="submit">Hapus akun permanen</button>
+        </form>
+        <section class="status-panel" aria-labelledby="status-title">
+          <h3 id="status-title">Status permintaan</h3>
+          <p id="message" role="status">Jika penghapusan belum selesai, simpan ID yang muncul untuk mengecek status. Untuk melanjutkan, masuk dengan akun yang sama atau isi kembali formulir ini dengan kredensial akun tersebut.</p>
+          <form id="status">
+            <label for="request-id">ID penghapusan</label>
+            <input id="request-id" required spellcheck="false" maxlength="36">
+            <button id="check" type="submit">Cek status</button>
+          </form>
+        </section>
+      </section>
+    </div>
+    <footer>KedaiQyu</footer>
+  </main>
+<script>const deletion = document.querySelector("#deletion");
+const statusForm = document.querySelector("#status");
+const message = document.querySelector("#message");
+const requestId = document.querySelector("#request-id");
+const password = document.querySelector("#password");
+
+const config = null /* BUILD_PUBLIC_CONFIG */;
+
+const messages = {
+  completed: "Akun KedaiQyu sudah dihapus.",
+  pending: "Penghapusan belum selesai. Cek status dengan ID di bawah atau ulangi penghapusan dengan akun yang sama.",
+  invalid_credentials: "Email, username, atau password tidak valid.",
+  limited: "Terlalu banyak percobaan. Coba lagi beberapa saat.",
+  not_found: "ID penghapusan tidak ditemukan.",
+  invalid_request: "Periksa data yang dimasukkan.",
+  unavailable: "Penghapusan belum dapat diproses. Coba lagi.",
+};
+
+async function send(payload, button) {
+  if (button.disabled) return;
+  button.disabled = true;
+  message.textContent = "Memproses…";
+  try {
+    const settings = await config;
+    if (!settings) throw new Error();
+    const result = await fetch(settings.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: settings.publishableKey },
+      body: JSON.stringify(payload),
+    });
+    const data = await result.json();
+    if (data.request_id) requestId.value = data.request_id;
+    message.textContent = messages[data.status] ?? messages.unavailable;
+    if (data.status === "completed") deletion.reset();
+  } catch {
+    message.textContent = messages.unavailable;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+deletion.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const identifier = document.querySelector("#identifier").value.trim().toLowerCase();
+  const email = identifier.includes("@") ? identifier : `${identifier}@cashier.kedaiqyu.app`;
+  const currentPassword = password.value;
+  password.value = "";
+  send({ action: "delete", email, password: currentPassword, confirm: true },
+    document.querySelector("#submit"));
+});
+
+statusForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  send({ action: "status", request_id: requestId.value.trim() },
+    document.querySelector("#check"));
+});
+</script>
+</body>
+</html>

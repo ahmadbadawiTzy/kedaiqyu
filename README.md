@@ -32,61 +32,55 @@ KedaiQyu membantu pemilik toko sembako mencatat penjualan, mengelola produk dan 
 
 ## Struktur Proyek
 
-```
+Android adalah target utama. Konfigurasi iOS dan Web tetap tersedia.
+
+```text
 kedaiqyu/
-├── lib/              # Kode sumber Flutter
-├── test/             # Ujian unit dan widget
-├── android/          # Konfigurasi Android
-├── ios/              # Konfigurasi iOS
-├── macos/            # Konfigurasi macOS
-├── linux/            # Konfigurasi Linux
-├── windows/          # Konfigurasi Windows
-├── web/              # Konfigurasi Web
-├── pubspec.yaml      # Manifes proyek Flutter
-├── supabase_setup.sql# Skema database Supabase
-└── KedaiQyu_PRD.txt  # Dokumen kebutuhan produk
+├── .github/workflows/   # CI Flutter dan backup manual
+├── android/             # Runner, Gradle, manifest, dan signing Android
+├── ios/                 # Runner iOS
+├── web/                 # Konfigurasi Web
+├── assets/              # Aset aplikasi
+├── lib/                 # Kode Flutter
+├── test/                # Tes Flutter
+├── supabase/            # Konfigurasi, migrasi, seed, dan tes database
+├── scripts/             # Tes integrasi lokal dan generator laporan
+├── docs/                # Panduan, dokumen produk, dan laporan
+├── .env.example         # Contoh konfigurasi lokal
+└── pubspec.yaml         # Manifes Flutter
 ```
 
-## Memulai
+## Menjalankan di Android
 
-### Prasyarat
+Siapkan Flutter SDK stabil yang menyediakan Dart sesuai `pubspec.yaml`,
+Android SDK, JDK 17, dan emulator atau HP yang terhubung.
 
-- Flutter SDK (stabil)
-- Android Studio / VS Code
-- Akun Supabase (untuk backend)
+1. Jalankan `flutter pub get`.
+2. Siapkan proyek Supabase dengan mengikuti [panduan backend](docs/SUPABASE_SETUP.md).
+   Semua perubahan skema berasal dari `supabase/migrations/`.
+3. Salin `.env.example` ke `.env` dan isi URL serta publishable key proyek.
+4. Pilih perangkat dari `flutter devices`, lalu jalankan
+   `flutter run -d <device-id> --dart-define-from-file=.env`.
 
-### Instalasi
-
-1. Clone repositori ini.
-2. Jalankan dependensi:
-
-```bash
-flutter pub get
-```
-
-3. Konfigurasi Supabase di proyek (kredensial URL dan anon key).
-4. Jalankan skrip database di Supabase **SQL Editor** secara berurutan:
-   - `supabase_setup.sql` (skema dasar + RLS)
-   - `migration_transaction_numbering_and_sync.sql` (penomoran transaksi & antrean sync)
-   - `migration_security_hardening.sql` (hardening RLS, storage, dan RPC)
-   - `setup_cashier_function.sql` (RPC pembuatan akun kasir)
-5. Jalankan aplikasi:
+## Pengujian dan build Android
 
 ```bash
-flutter run
-```
-
-> **Penting:** transaksi checkout hanya berjalan melalui RPC
-> `checkout_transaction`. Tanpa migrasi di atas, aplikasi akan menampilkan
-> pesan bahwa backend belum siap, bukan menyimpan transaksi secara lokal
-> dengan integritas yang lebih lemah.
-
-## Pengujian
-
-```bash
-flutter analyze --no-pub
+flutter analyze --no-pub --no-fatal-infos
 flutter test --no-pub
+flutter build apk --debug --dart-define-from-file=.env
+flutter build apk --profile --dart-define-from-file=.env
+flutter build apk --release --dart-define-from-file=.env
+flutter build appbundle --release --dart-define-from-file=.env
 ```
+
+Build release lokal memakai konfigurasi signing yang ada, yaitu debug
+key. Distribusi melalui Google Play memerlukan konfigurasi dan kredensial
+upload signing yang sesuai. Tes Supabase dijalankan pada proyek lokal.
+Lihat [perintah pengujian backend](docs/SUPABASE_SETUP.md#validasi).
+
+Dokumen kebutuhan dan laporan proyek tersimpan di [docs/reports](docs/reports).
+Skrip opsional untuk laporan ada di [scripts/reports](scripts/reports)
+dan memerlukan paket Python `python-docx`.
 
 ## Catatan Integrasi
 

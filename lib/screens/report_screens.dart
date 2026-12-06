@@ -1,8 +1,9 @@
-﻿import '../config/app_config.dart';
+import '../config/app_config.dart';
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
 import '../services/offline_and_expense_service.dart';
 import '../services/transaction_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -14,7 +15,8 @@ class ReportScreen extends StatefulWidget {
   State<ReportScreen> createState() => _ReportScreenState();
 }
 
-class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderStateMixin {
+class _ReportScreenState extends State<ReportScreen>
+    with SingleTickerProviderStateMixin {
   final TransactionService _tx = TransactionService();
   final ExpenseService _exp = ExpenseService();
   final AuthService _auth = AuthService();
@@ -148,7 +150,9 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
         totalModal += full.totalModal;
 
         final itemProfit = full.totalKeuntungan;
-        labaKotor += itemProfit > 0 ? itemProfit : (full.total - full.totalModal);
+        labaKotor += itemProfit > 0
+            ? itemProfit
+            : (full.total - full.totalModal);
 
         for (final it in full.items) {
           topProductsMap[it.namaProduk] =
@@ -194,11 +198,9 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
       context: context,
       firstDate: DateTime(now.year - 3),
       lastDate: DateTime(now.year + 1),
-      initialDateRange: _customRange ??
-          DateTimeRange(
-            start: now.subtract(const Duration(days: 7)),
-            end: now,
-          ),
+      initialDateRange:
+          _customRange ??
+          DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
       builder: (context, child) => Theme(
         data: Theme.of(context).copyWith(
           colorScheme: const ColorScheme.light(
@@ -259,7 +261,10 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
             _periodTile(ctx, 'Bulan Ini', 'bulan_ini'),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.date_range_rounded, color: Color(0xFF2563EB)),
+              leading: const Icon(
+                Icons.date_range_rounded,
+                color: Color(0xFF2563EB),
+              ),
               title: const Text(
                 'Pilih Rentang Tanggal Custom...',
                 style: TextStyle(
@@ -270,7 +275,10 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
               subtitle: _period == 'custom' && _customRange != null
                   ? Text(_periodLabel, style: const TextStyle(fontSize: 12))
                   : const Text('Tentukan tanggal mulai dan selesai'),
-              trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF2563EB)),
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFF2563EB),
+              ),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickCustomDateRange();
@@ -328,7 +336,9 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
       context: context,
       builder: (dlgCtx) => StatefulBuilder(
         builder: (dlgCtx, setS) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
           title: const Row(
             children: [
               Icon(Icons.add_circle_outline_rounded, color: Color(0xFFF97316)),
@@ -361,7 +371,9 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                     labelText: 'Kategori Biaya',
                     prefixIcon: Icon(Icons.category_outlined),
                   ),
-                  items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  items: categories
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
                   onChanged: (v) => setS(() => kategori = v ?? 'Operasional'),
                 ),
                 const SizedBox(height: 12),
@@ -394,7 +406,9 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFF97316),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () => Navigator.pop(dlgCtx, true),
               child: const Text('Simpan Biaya'),
@@ -458,11 +472,19 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Hapus Biaya Operasional?'),
-        content: Text('Hapus "${expense.namaPengeluaran}" sebesar ${_fmt.format(expense.jumlah)}?'),
+        content: Text(
+          'Hapus "${expense.namaPengeluaran}" sebesar ${_fmt.format(expense.jumlah)}?',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus'),
           ),
@@ -476,7 +498,10 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal hapus: $e'), backgroundColor: AppTheme.error),
+        SnackBar(
+          content: Text('Gagal hapus: $e'),
+          backgroundColor: AppTheme.error,
+        ),
       );
     }
   }
@@ -490,147 +515,185 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          color: const Color(0xFF1E293B),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          'Laporan Penjualan & Keuangan',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF1E293B),
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            onPressed: _load,
-            icon: const Icon(Icons.refresh_rounded, size: 22),
+          surfaceTintColor: Colors.transparent,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
             color: const Color(0xFF1E293B),
-            tooltip: 'Refresh Data',
+            onPressed: () => Navigator.pop(context),
           ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: const Color(0xFF2563EB),
-          unselectedLabelColor: const Color(0xFF64748B),
-          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-          indicatorColor: const Color(0xFF2563EB),
-          indicatorWeight: 3,
-          tabs: [
-            const Tab(text: 'Ringkasan Laba'),
-            Tab(text: 'Penjualan ($_jumlahTransaksi)'),
-            Tab(text: 'Biaya Usaha (${_expenseList.length})'),
+          title: const Text(
+            'Laporan Penjualan & Keuangan',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1E293B),
+            ),
+          ),
+          centerTitle: true,
+          actions: [
+            IconButton(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded, size: 22),
+              color: const Color(0xFF1E293B),
+              tooltip: 'Refresh Data',
+            ),
           ],
+          bottom: TabBar(
+            controller: _tabController,
+            labelColor: const Color(0xFF2563EB),
+            unselectedLabelColor: const Color(0xFF64748B),
+            labelStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+            indicatorColor: const Color(0xFF2563EB),
+            indicatorWeight: 3,
+            tabs: [
+              const Tab(text: 'Ringkasan Laba'),
+              Tab(text: 'Penjualan ($_jumlahTransaksi)'),
+              Tab(text: 'Biaya Usaha (${_expenseList.length})'),
+            ],
+          ),
         ),
-      ),
-      // FAB Catat Biaya HANYA untuk Owner
-      floatingActionButton: _isOwner && !_loading
-          ? FloatingActionButton.extended(
-              onPressed: _promptAddExpense,
-              backgroundColor: const Color(0xFFF97316),
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Catat Biaya Usaha', style: TextStyle(fontWeight: FontWeight.w700)),
-            )
-          : null,
-      body: _loading
-          ? const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+        // FAB Catat Biaya HANYA untuk Owner
+        floatingActionButton: _isOwner && !_loading
+            ? FloatingActionButton.extended(
+                onPressed: _promptAddExpense,
+                backgroundColor: const Color(0xFFF97316),
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text(
+                  'Catat Biaya Usaha',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              )
+            : null,
+        body: _loading
+            ? const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: Color(0xFF2563EB)),
+                    SizedBox(height: 16),
+                    Text(
+                      'Memuat laporan usaha...',
+                      style: TextStyle(color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              )
+            : Column(
                 children: [
-                  CircularProgressIndicator(color: Color(0xFF2563EB)),
-                  SizedBox(height: 16),
-                  Text('Memuat laporan usaha...', style: TextStyle(color: Color(0xFF64748B))),
-                ],
-              ),
-            )
-          : Column(
-              children: [
-                // ── Sticky Header: Filter Tanggal & Status Role ───────────
-                Container(
-                  color: Colors.white,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    children: [
-                      _buildPeriodButton(),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: _isOwner ? const Color(0xFFEFF6FF) : const Color(0xFFF0FDF4),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: _isOwner ? const Color(0xFF93C5FD) : const Color(0xFF86EFAC),
+                  // ── Sticky Header: Filter Tanggal & Status Role ───────────
+                  Container(
+                    color: Colors.white,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(
+                      children: [
+                        _buildPeriodButton(),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _isOwner
+                                    ? const Color(0xFFEFF6FF)
+                                    : const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: _isOwner
+                                      ? const Color(0xFF93C5FD)
+                                      : const Color(0xFF86EFAC),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _isOwner
+                                        ? Icons.admin_panel_settings_rounded
+                                        : Icons.person_rounded,
+                                    size: 13,
+                                    color: _isOwner
+                                        ? const Color(0xFF1D4ED8)
+                                        : const Color(0xFF16A34A),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _isOwner
+                                        ? 'Akses Owner — Kelola Biaya & Laporan'
+                                        : 'Akses Kasir — Mode Baca / Lihat Saja',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: _isOwner
+                                          ? const Color(0xFF1D4ED8)
+                                          : const Color(0xFF16A34A),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _isOwner ? Icons.admin_panel_settings_rounded : Icons.person_rounded,
-                                  size: 13,
-                                  color: _isOwner ? const Color(0xFF1D4ED8) : const Color(0xFF16A34A),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _isOwner
-                                      ? 'Akses Owner — Kelola Biaya & Laporan'
-                                      : 'Akses Kasir — Mode Baca / Lihat Saja',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: _isOwner ? const Color(0xFF1D4ED8) : const Color(0xFF16A34A),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                if (_errorMessage != null)
-                  Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFFCA5A5)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(_errorMessage!, style: const TextStyle(fontSize: 12, color: Color(0xFF991B1B))),
+                          ],
                         ),
-                        TextButton(onPressed: _load, child: const Text('Coba Lagi')),
                       ],
                     ),
                   ),
 
-                // ── Tab Views ─────────────────────────────────────────────
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildOverviewTab(),
-                      _buildSalesTab(),
-                      _buildExpensesTab(),
-                    ],
+                  if (_errorMessage != null)
+                    Container(
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: Color(0xFFDC2626),
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF991B1B),
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _load,
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // ── Tab Views ─────────────────────────────────────────────
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildOverviewTab(),
+                        _buildSalesTab(),
+                        _buildExpensesTab(),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
       ),
     );
   }
@@ -657,8 +720,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: (_labaBersih >= 0 ? const Color(0xFF2563EB) : const Color(0xFFDC2626))
-                      .withValues(alpha: 0.25),
+                  color:
+                      (_labaBersih >= 0
+                              ? const Color(0xFF2563EB)
+                              : const Color(0xFFDC2626))
+                          .withValues(alpha: 0.25),
                   blurRadius: 16,
                   offset: const Offset(0, 6),
                 ),
@@ -679,7 +745,9 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(
-                            _labaBersih >= 0 ? Icons.account_balance_wallet_rounded : Icons.trending_down_rounded,
+                            _labaBersih >= 0
+                                ? Icons.account_balance_wallet_rounded
+                                : Icons.trending_down_rounded,
                             color: Colors.white,
                             size: 20,
                           ),
@@ -696,14 +764,21 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                       ],
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         _labaBersih >= 0 ? 'Surplus Untung' : 'Defisit / Rugi',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -791,7 +866,10 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
 
           // Produk Terlaris
           if (_topProducts.isNotEmpty) ...[
-            _sectionHeader('🏆 Produk Terlaris', subtitle: 'Berdasarkan jumlah barang terjual'),
+            _sectionHeader(
+              '🏆 Produk Terlaris',
+              subtitle: 'Berdasarkan jumlah barang terjual',
+            ),
             const SizedBox(height: 10),
             ..._buildTopProducts(),
             const SizedBox(height: 16),
@@ -812,10 +890,17 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _sectionHeader('Daftar Transaksi Penjualan', subtitle: '$_jumlahTransaksi transaksi selesai'),
+              _sectionHeader(
+                'Daftar Transaksi Penjualan',
+                subtitle: '$_jumlahTransaksi transaksi selesai',
+              ),
               Text(
                 'Total: ${_fmt.format(_totalPenjualan)}',
-                style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF10B981), fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF10B981),
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -852,7 +937,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_outline_rounded, color: Color(0xFFF97316), size: 20),
+                const Icon(
+                  Icons.info_outline_rounded,
+                  color: Color(0xFFF97316),
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -860,14 +949,21 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                     children: [
                       const Text(
                         'Tentang Biaya Operasional Usaha',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF9A3412)),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color: Color(0xFF9A3412),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         _isOwner
                             ? 'Biaya operasional (listrik, kantong, gaji, sewa, dll.) langsung memotong Laba Kotor untuk menghitung Laba Bersih riil toko Anda.'
                             : 'Kasir hanya dapat melihat rincian biaya operasional toko. Pencatatan dan perubahan biaya hanya dapat dilakukan oleh Owner.',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF9A3412)),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF9A3412),
+                        ),
                       ),
                     ],
                   ),
@@ -883,7 +979,8 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
             children: [
               _sectionHeader(
                 'Rincian Biaya Usaha',
-                subtitle: '${_expenseList.length} biaya dicatat pada periode ini',
+                subtitle:
+                    '${_expenseList.length} biaya dicatat pada periode ini',
               ),
               if (_isOwner)
                 ElevatedButton.icon(
@@ -893,8 +990,14 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFF97316),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
             ],
@@ -915,11 +1018,19 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
               children: [
                 const Text(
                   'Total Pengeluaran Operasional',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF64748B), fontSize: 13),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                    fontSize: 13,
+                  ),
                 ),
                 Text(
                   _fmt.format(_totalBiaya),
-                  style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFDC2626), fontSize: 16),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFDC2626),
+                    fontSize: 16,
+                  ),
                 ),
               ],
             ),
@@ -930,7 +1041,8 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
           if (_expenseList.isEmpty)
             _emptyState(
               icon: Icons.money_off_rounded,
-              text: 'Belum ada catatan biaya operasional\npada periode $_periodLabel',
+              text:
+                  'Belum ada catatan biaya operasional\npada periode $_periodLabel',
             )
           else
             ..._expenseList.map((exp) => _expenseItem(exp)),
@@ -953,7 +1065,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
         ),
         child: Row(
           children: [
-            const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF2563EB)),
+            const Icon(
+              Icons.calendar_today_rounded,
+              size: 16,
+              color: Color(0xFF2563EB),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -965,7 +1081,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                 ),
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Color(0xFF64748B)),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: Color(0xFF64748B),
+            ),
           ],
         ),
       ),
@@ -1027,7 +1147,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1038,7 +1162,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
             fit: BoxFit.scaleDown,
             child: Text(
               value,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E293B)),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF1E293B),
+              ),
             ),
           ),
           const SizedBox(height: 2),
@@ -1068,11 +1196,19 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
             color: const Color(0xFFFFF7ED),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(Icons.receipt_long_rounded, color: Color(0xFFF97316), size: 18),
+          child: const Icon(
+            Icons.receipt_long_rounded,
+            color: Color(0xFFF97316),
+            size: 18,
+          ),
         ),
         title: Text(
           exp.namaPengeluaran,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: Color(0xFF1E293B)),
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 13.5,
+            color: Color(0xFF1E293B),
+          ),
         ),
         subtitle: Text(
           '${DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(exp.tanggal)}${exp.keterangan != null ? " · ${exp.keterangan}" : ""}',
@@ -1092,7 +1228,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
             if (_isOwner) ...[
               const SizedBox(width: 4),
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFCBD5E1)),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: Color(0xFFCBD5E1),
+                ),
                 tooltip: 'Hapus Biaya',
                 onPressed: () => _deleteExpense(exp),
               ),
@@ -1155,13 +1295,21 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                 Expanded(
                   child: Text(
                     e.key,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1E293B)),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1E293B),
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Text(
                   '${e.value} terjual',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B)),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -1172,7 +1320,9 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
                 value: pct.toDouble(),
                 minHeight: 5,
                 backgroundColor: const Color(0xFFF1F5F9),
-                valueColor: AlwaysStoppedAnimation<Color>(colors[i % colors.length]),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  colors[i % colors.length],
+                ),
               ),
             ),
           ],
@@ -1204,14 +1354,22 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
             color: const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(Icons.receipt_rounded, color: Color(0xFF2563EB), size: 20),
+          child: const Icon(
+            Icons.receipt_rounded,
+            color: Color(0xFF2563EB),
+            size: 20,
+          ),
         ),
         title: Row(
           children: [
             Flexible(
               child: Text(
                 t.formattedInvoiceNo,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1E293B)),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: Color(0xFF1E293B),
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -1224,7 +1382,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
               ),
               child: Text(
                 t.metodePembayaran,
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: methodColor),
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: methodColor,
+                ),
               ),
             ),
           ],
@@ -1235,7 +1397,11 @@ class _ReportScreenState extends State<ReportScreen> with SingleTickerProviderSt
         ),
         trailing: Text(
           _fmt.format(t.total),
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF10B981)),
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            color: Color(0xFF10B981),
+          ),
         ),
       ),
     );

@@ -1,9 +1,12 @@
-﻿import '../config/app_config.dart';
+import '../config/app_config.dart';
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
+
 import 'dart:async';
+
 import 'offline_and_expense_service.dart';
 import 'sync_retry_policy.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -51,8 +54,8 @@ class TransactionService {
   /// Pastikan background auto-sync aktif bila masih ada transaksi offline tertunda.
   void startAutoSyncWatcher() {
     _autoSyncTimer ??= Timer.periodic(const Duration(seconds: 15), (_) async {
-      final count = await _offlineCache.pendingCount();
-      if (count == 0) {
+      final pending = await _getPendingTransactionsForCurrentUser();
+      if (pending.isEmpty) {
         _autoSyncTimer?.cancel();
         _autoSyncTimer = null;
         return;
@@ -61,13 +64,24 @@ class TransactionService {
     });
   }
 
+  Future<List<Map<String, dynamic>>>
+  _getPendingTransactionsForCurrentUser() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) return [];
+    final pending = await _offlineCache.getPendingTransactions();
+    if (_supabase.auth.currentUser?.id != userId) return [];
+    return pending.where((row) => row['user_id'] == userId).toList();
+  }
+
   /// Jumlah transaksi offline yang belum tersinkronkan untuk toko aktif.
   Future<int> getPendingCount() async {
     final businessId = await _authService.getCurrentBusinessId();
-    final pending = await _offlineCache.getPendingTransactions();
+    final pending = await _getPendingTransactionsForCurrentUser();
     if (businessId == null) return pending.length;
     return pending
-        .where((p) => (p['business_id']?.toString() ?? businessId) == businessId)
+        .where(
+          (p) => (p['business_id']?.toString() ?? businessId) == businessId,
+        )
         .length;
   }
 
@@ -79,7 +93,9 @@ class TransactionService {
     if (_activeSyncFuture != null) {
       return await _activeSyncFuture!;
     }
-    final future = _performSyncPendingTransactions(includeFailed: includeFailed);
+    final future = _performSyncPendingTransactions(
+      includeFailed: includeFailed,
+    );
     _activeSyncFuture = future;
     try {
       return await future;
@@ -95,7 +111,7 @@ class TransactionService {
     if (currentUser == null) return 0;
 
     final currentBusinessId = await _authService.getCurrentBusinessId();
-    final pending = await _offlineCache.getPendingTransactions();
+    final pending = await _getPendingTransactionsForCurrentUser();
     if (pending.isEmpty) {
       _autoSyncTimer?.cancel();
       _autoSyncTimer = null;
@@ -112,6 +128,7 @@ class TransactionService {
 
     int synced = 0;
     for (final tx in indexed) {
+      if (_supabase.auth.currentUser?.id != currentUser.id) break;
       final txBizId = tx['business_id']?.toString();
       if (currentBusinessId != null &&
           txBizId != null &&
@@ -144,7 +161,8 @@ class TransactionService {
         final rawItems = (tx['items'] as List?) ?? const [];
         final items = rawItems
             .map(
-              (e) => TransactionItem.fromMap(Map<String, dynamic>.from(e as Map)),
+              (e) =>
+                  TransactionItem.fromMap(Map<String, dynamic>.from(e as Map)),
             )
             .toList();
         final originalTimeUtc = WibTime.parseUtc(
@@ -198,8 +216,8 @@ class TransactionService {
       }
     }
 
-    final remaining = await _offlineCache.pendingCount();
-    if (remaining == 0) {
+    final remaining = await _getPendingTransactionsForCurrentUser();
+    if (remaining.isEmpty) {
       _autoSyncTimer?.cancel();
       _autoSyncTimer = null;
     } else {
@@ -309,8 +327,7 @@ class TransactionService {
         // stok, detail, dan nomor transaksi tidak pernah setengah tersimpan.
         throw Exception(
           'Fitur checkout server belum tersedia. Jalankan '
-          'migration_transaction_numbering_and_sync.sql dan '
-          'migration_security_hardening.sql di Supabase SQL Editor.',
+          'seluruh migrasi dalam supabase/migrations/.',
         );
       }
       if (isNetworkError(e) && allowOfflineFallback) {
@@ -443,7 +460,7 @@ class TransactionService {
     }
 
     // Gabungkan dengan antrian transaksi offline lokal untuk toko yang aktif
-    final pending = await _offlineCache.getPendingTransactions();
+    final pending = await _getPendingTransactionsForCurrentUser();
     for (final p in pending) {
       final tx = TransactionModel.fromMap(p);
       if (tx.businessId != null &&
@@ -484,7 +501,7 @@ class TransactionService {
     if (id.isEmpty) return null;
 
     // Cek antrian offline terlebih dahulu untuk ID lokal (OFFLINE-...)
-    final pending = await _offlineCache.getPendingTransactions();
+    final pending = await _getPendingTransactionsForCurrentUser();
     for (final p in pending) {
       if (p['id']?.toString() == id || p['client_tx_id']?.toString() == id) {
         return TransactionModel.fromMap(p);
@@ -509,36 +526,46 @@ class TransactionService {
           .maybeSingle();
     }
     if (row == null) return null;
-    final items = await _fetchTransactionDetails(id);
+    final items = await _fetchTransactionDetails(
+      id,
+      businessId: row['business_id'] as String?,
+    );
     return TransactionModel.fromMap(
       Map<String, dynamic>.from(row),
       items: items,
     );
   }
 
-  Future<List<TransactionItem>> _fetchTransactionDetails(String txId) async {
-    try {
-      final details = await _supabase
-          .from('transaction_details')
-          .select(
-            'id,transaction_id,product_id,nama_produk,harga,harga_modal,keuntungan,jumlah,subtotal',
-          )
-          .eq('transaction_id', txId);
-      return (details as List)
-          .map((d) => TransactionItem.fromMap(Map<String, dynamic>.from(d)))
-          .toList();
-    } on PostgrestException catch (e) {
-      if (!_isMissingRpcOrColumnError(e)) {
-        throw Exception('Gagal memuat detail transaksi: ${e.message}');
+  Future<List<TransactionItem>> _fetchTransactionDetails(
+    String txId, {
+    required String? businessId,
+  }) async {
+    final role = await _authService.getCurrentUserRole(businessId: businessId);
+    if (role == 'owner') {
+      try {
+        final details = await _supabase.rpc(
+          'owner_transaction_details',
+          params: {'p_transaction_id': txId},
+        );
+        return (details as List)
+            .map(
+              (row) => TransactionItem.fromMap(Map<String, dynamic>.from(row)),
+            )
+            .toList();
+      } on PostgrestException catch (e) {
+        if (!_isMissingRpcOrColumnError(e)) rethrow;
       }
-      final details = await _supabase
-          .from('transaction_details')
-          .select('*')
-          .eq('transaction_id', txId);
-      return (details as List)
-          .map((d) => TransactionItem.fromMap(Map<String, dynamic>.from(d)))
-          .toList();
     }
+
+    final details = await _supabase
+        .from('transaction_details')
+        .select(
+          'id,transaction_id,product_id,nama_produk,harga,jumlah,subtotal',
+        )
+        .eq('transaction_id', txId);
+    return details
+        .map((row) => TransactionItem.fromMap({...row, 'keuntungan': 0}))
+        .toList();
   }
 
   Future<Map<String, dynamic>> getTodayStats({String? businessId}) async {

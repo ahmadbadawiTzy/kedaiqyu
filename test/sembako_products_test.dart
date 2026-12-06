@@ -47,14 +47,8 @@ void main() {
         'INDOMIE GORENG ORIGINAL',
       ]);
       expect(partial.length, 98);
-      expect(
-        partial.any((p) => p.nama == 'Minyakita Pouch 1 Liter'),
-        isFalse,
-      );
-      expect(
-        partial.any((p) => p.nama == 'Indomie Goreng Original'),
-        isFalse,
-      );
+      expect(partial.any((p) => p.nama == 'Minyakita Pouch 1 Liter'), isFalse);
+      expect(partial.any((p) => p.nama == 'Indomie Goreng Original'), isFalse);
     });
   });
 }

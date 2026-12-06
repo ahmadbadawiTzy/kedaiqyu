@@ -41,7 +41,11 @@ void main() {
   });
 
   group('TransactionModel.formattedInvoiceNo', () {
-    TransactionModel build({String? nomor, String? clientTxId, String id = ''}) {
+    TransactionModel build({
+      String? nomor,
+      String? clientTxId,
+      String id = '',
+    }) {
       return TransactionModel(
         id: id,
         nomorTransaksi: nomor,
@@ -55,18 +59,24 @@ void main() {
     }
 
     test('memprioritaskan nomor_transaksi dari server', () {
-      expect(build(nomor: 'TRX-0007', clientTxId: 'x', id: 'abc')
-          .formattedInvoiceNo, 'TRX-0007');
+      expect(
+        build(nomor: 'TRX-0007', clientTxId: 'x', id: 'abc').formattedInvoiceNo,
+        'TRX-0007',
+      );
     });
 
     test('memakai client_tx_id bila nomor server kosong', () {
-      expect(build(clientTxId: 'OFFLINE-1', id: 'abc').formattedInvoiceNo,
-          'OFFLINE-1');
+      expect(
+        build(clientTxId: 'OFFLINE-1', id: 'abc').formattedInvoiceNo,
+        'OFFLINE-1',
+      );
     });
 
     test('memakai id offline bila ada', () {
-      expect(build(id: 'OFFLINE-20260101-0001').formattedInvoiceNo,
-          'OFFLINE-20260101-0001');
+      expect(
+        build(id: 'OFFLINE-20260101-0001').formattedInvoiceNo,
+        'OFFLINE-20260101-0001',
+      );
     });
 
     test('fallback membentuk TRX-<shortcode>', () {

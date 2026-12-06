@@ -43,16 +43,14 @@ void main() {
         {'id': 'c2', 'nama': 'Kategori B'},
       ]);
 
-      expect(
-        (await cache.getCachedCategories()).map((e) => e['id']).toList(),
-        ['c2'],
-      );
+      expect((await cache.getCachedCategories()).map((e) => e['id']).toList(), [
+        'c2',
+      ]);
 
       await cache.setActiveBusiness('biz-a');
-      expect(
-        (await cache.getCachedCategories()).map((e) => e['id']).toList(),
-        ['c1'],
-      );
+      expect((await cache.getCachedCategories()).map((e) => e['id']).toList(), [
+        'c1',
+      ]);
     });
 
     test('antrian offline hanya menampilkan transaksi tenant aktif', () async {
@@ -80,27 +78,29 @@ void main() {
       expect(await cache.pendingCount(), 1);
     });
 
-    test('clearSessionCache menghapus produk/kategori tetapi menyimpan antrian',
-        () async {
-      await cache.setActiveBusiness('biz-a');
-      await cache.cacheProducts([
-        {'id': 'p1'},
-      ]);
-      await cache.cacheCategories([
-        {'id': 'c1'},
-      ]);
-      await cache.addPendingTransaction({
-        'id': 'a1',
-        'client_tx_id': 'a1',
-        'business_id': 'biz-a',
-      });
+    test(
+      'clearSessionCache menghapus produk/kategori tetapi menyimpan antrian',
+      () async {
+        await cache.setActiveBusiness('biz-a');
+        await cache.cacheProducts([
+          {'id': 'p1'},
+        ]);
+        await cache.cacheCategories([
+          {'id': 'c1'},
+        ]);
+        await cache.addPendingTransaction({
+          'id': 'a1',
+          'client_tx_id': 'a1',
+          'business_id': 'biz-a',
+        });
 
-      await cache.clearSessionCache();
+        await cache.clearSessionCache();
 
-      expect(await cache.getCachedProducts(), isEmpty);
-      expect(await cache.getCachedCategories(), isEmpty);
-      expect((await cache.getPendingTransactions()).length, 1);
-    });
+        expect(await cache.getCachedProducts(), isEmpty);
+        expect(await cache.getCachedCategories(), isEmpty);
+        expect((await cache.getPendingTransactions()).length, 1);
+      },
+    );
 
     test('clearAll menghapus seluruh cache termasuk antrian', () async {
       await cache.setActiveBusiness('biz-a');

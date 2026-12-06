@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseConfig {
@@ -8,8 +8,9 @@ class SupabaseConfig {
   //     --dart-define=SUPABASE_URL=https://<ref>.supabase.co \
   //     --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key>
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String publishableKey =
-      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const String publishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
 
   static Future<void> initialize() async {
     if (supabaseUrl.isEmpty || publishableKey.isEmpty) {
@@ -22,6 +23,7 @@ class SupabaseConfig {
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: publishableKey,
+      authOptions: const FlutterAuthClientOptions(detectSessionInUri: false),
     );
   }
 }
@@ -88,7 +90,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFFF1F5F9),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide.none,
@@ -111,10 +116,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
-          textStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -411,4 +413,3 @@ class WibTime {
     return '$date-$time';
   }
 }
-

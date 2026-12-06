@@ -1,5 +1,8 @@
-﻿import '../config/app_config.dart';
+import '../config/app_config.dart';
+import '../widgets/app_logo.dart';
 import '../services/auth_service.dart';
+import '../services/offline_and_expense_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -29,16 +32,10 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(milliseconds: 750),
     );
 
-    _fadeAnim = CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOut,
-    );
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
 
     _scaleAnim = Tween<double>(begin: 0.94, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: Curves.easeOutCubic,
-      ),
+      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
     );
 
     _animController.forward();
@@ -58,9 +55,16 @@ class _SplashScreenState extends State<SplashScreen>
     final session = Supabase.instance.client.auth.currentSession;
     if (session != null) {
       try {
-        final role = await _auth.getCurrentUserRole();
+        final businessId = await _auth.getCurrentBusinessId();
         if (!mounted) return;
-        final destination = (widget.targetRoute != null &&
+        if (businessId == null) {
+          Navigator.pushReplacementNamed(context, '/join-store');
+          return;
+        }
+        final role = await _auth.getCurrentUserRole(businessId: businessId);
+        if (!mounted) return;
+        final destination =
+            (widget.targetRoute != null &&
                 widget.targetRoute != '/' &&
                 widget.targetRoute != '/splash' &&
                 widget.targetRoute != '/login')
@@ -97,8 +101,10 @@ class _SplashScreenState extends State<SplashScreen>
               builder: (context, constraints) {
                 final isCompact = constraints.maxWidth < 380;
                 final horizontalPadding = isCompact ? 16.0 : 24.0;
-                final minContentHeight =
-                    (constraints.maxHeight - 40).clamp(0.0, double.infinity);
+                final minContentHeight = (constraints.maxHeight - 40).clamp(
+                  0.0,
+                  double.infinity,
+                );
 
                 return SingleChildScrollView(
                   padding: EdgeInsets.symmetric(
@@ -160,15 +166,7 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: Image.asset(
-              'assets/images/app_logo.png',
-              width: logoSize,
-              height: logoSize,
-              fit: BoxFit.contain,
-            ),
-          ),
+          child: AppLogo(size: logoSize),
         ),
         const SizedBox(height: 16),
         Text(
@@ -205,10 +203,7 @@ class _SplashScreenState extends State<SplashScreen>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: const Color(0xFFE8EEF7),
-          width: 1.2,
-        ),
+        border: Border.all(color: const Color(0xFFE8EEF7), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: AppTheme.darkNavy.withValues(alpha: 0.045),
@@ -249,19 +244,14 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           ),
           const SizedBox(height: 18),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: const Color(0xFFF1F5F9),
-          ),
+          Divider(height: 1, thickness: 1, color: const Color(0xFFF1F5F9)),
           const SizedBox(height: 18),
           const _FeatureRow(
             icon: Icons.point_of_sale_rounded,
             iconColor: Color(0xFF7C3AED),
             iconBgColor: Color(0xFFF3E8FF),
             title: 'Transaksi Kasir Cepat (POS)',
-            description:
-                'Proses penjualan tunai maupun QRIS, hitung kembalian otomatis, dan cetak struk belanja.',
+            description: 'Proses penjualan tunai maupun QRIS, hitung kembalian otomatis, dan cetak struk belanja.',
           ),
           const SizedBox(height: 16),
           const _FeatureRow(
@@ -269,8 +259,7 @@ class _SplashScreenState extends State<SplashScreen>
             iconColor: Color(0xFF2563EB),
             iconBgColor: Color(0xFFEFF6FF),
             title: 'Kelola Produk & Stok Sembako',
-            description:
-                'Atur kategori barang, harga modal, harga jual, dan pantau stok.',
+            description: 'Atur kategori barang, harga modal, harga jual, dan pantau stok.',
           ),
           const SizedBox(height: 16),
           const _FeatureRow(
@@ -278,8 +267,7 @@ class _SplashScreenState extends State<SplashScreen>
             iconColor: Color(0xFFEA580C),
             iconBgColor: Color(0xFFFFF7ED),
             title: 'Laporan Keuangan & Laba Bersih',
-            description:
-                'Pantau omzet penjualan, biaya operasional toko, dan keuntungan bersih.',
+            description: 'Pantau omzet penjualan, biaya operasional toko, dan keuntungan bersih.',
           ),
         ],
       ),
@@ -457,32 +445,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       iconColor: Color(0xFF2563EB),
       iconBgColor: Color(0xFFDBEAFE),
       title: 'Selamat Datang di KedaiQyu!',
-      subtitle:
-          'Aplikasi kasir & manajemen toko sembako yang mudah, cepat, dan lengkap.',
+      subtitle: 'Aplikasi kasir & manajemen toko sembako yang mudah, cepat, dan lengkap.',
     ),
     _OnboardPage(
       icon: Icons.inventory_2_rounded,
       iconColor: Color(0xFF059669),
       iconBgColor: Color(0xFFD1FAE5),
       title: 'Kelola Produk dengan Mudah',
-      subtitle:
-          'Tambah produk, atur stok, harga modal & harga jual. Lengkap dengan foto produk dan kategori.',
+      subtitle: 'Tambah produk, atur stok, harga modal & harga jual. Lengkap dengan foto produk dan kategori.',
     ),
     _OnboardPage(
       icon: Icons.point_of_sale_rounded,
       iconColor: Color(0xFF7C3AED),
       iconBgColor: Color(0xFFEDE9FE),
       title: 'Transaksi Kasir Serba Praktis',
-      subtitle:
-          'Kasir bisa langsung tap produk, isi keranjang, dan cetak struk. Semua tersimpan otomatis.',
+      subtitle: 'Kasir bisa langsung tap produk, isi keranjang, dan cetak struk. Semua tersimpan otomatis.',
     ),
     _OnboardPage(
       icon: Icons.bar_chart_rounded,
       iconColor: Color(0xFFEA580C),
       iconBgColor: Color(0xFFFFEDD5),
       title: 'Laporan Keuangan Setiap Saat',
-      subtitle:
-          'Pantau penjualan, laba bersih, dan pengeluaran toko harian, mingguan, atau bulanan.',
+      subtitle: 'Pantau penjualan, laba bersih, dan pengeluaran toko harian, mingguan, atau bulanan.',
     ),
   ];
 
@@ -520,163 +504,161 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-        child: Column(
-          children: [
-            // Skip button top-right
-            Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 20, top: 12),
-                child: AnimatedOpacity(
-                  opacity: isLast ? 0 : 1,
-                  duration: const Duration(milliseconds: 200),
-                  child: TextButton(
-                    onPressed: isLast ? null : _skip,
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFF94A3B8),
-                    ),
-                    child: const Text(
-                      'Lewati',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
+          child: Column(
+            children: [
+              // Skip button top-right
+              Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 20, top: 12),
+                  child: AnimatedOpacity(
+                    opacity: isLast ? 0 : 1,
+                    duration: const Duration(milliseconds: 200),
+                    child: TextButton(
+                      onPressed: isLast ? null : _skip,
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF94A3B8),
+                      ),
+                      child: const Text(
+                        'Lewati',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
 
-            // Page content
-            Expanded(
-              child: PageView.builder(
-                controller: _pageCtrl,
-                onPageChanged: (i) => setState(() => _currentPage = i),
-                itemCount: _pages.length,
-                itemBuilder: (context, index) {
-                  final p = _pages[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 36),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Icon circle
-                        Container(
-                          width: 140,
-                          height: 140,
-                          decoration: BoxDecoration(
-                            color: p.iconBgColor,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Icon(
-                              p.icon,
-                              size: 64,
-                              color: p.iconColor,
+              // Page content
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageCtrl,
+                  onPageChanged: (i) => setState(() => _currentPage = i),
+                  itemCount: _pages.length,
+                  itemBuilder: (context, index) {
+                    final p = _pages[index];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 36),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          // Icon circle
+                          Container(
+                            width: 140,
+                            height: 140,
+                            decoration: BoxDecoration(
+                              color: p.iconBgColor,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: index == 0
+                                  ? const AppLogo(size: 96)
+                                  : Icon(p.icon, size: 64, color: p.iconColor),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 48),
+                          const SizedBox(height: 48),
 
-                        // Title
+                          // Title
+                          Text(
+                            p.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E293B),
+                              height: 1.3,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Subtitle
+                          Text(
+                            p.subtitle,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w400,
+                              color: Color(0xFF64748B),
+                              height: 1.6,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              // Dot indicators
+              Padding(
+                padding: const EdgeInsets.only(bottom: 28),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(_pages.length, (i) {
+                    final active = i == _currentPage;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      width: active ? 24 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? const Color(0xFF2563EB)
+                            : const Color(0xFFCBD5E1),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+
+              // Next / Mulai button
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: _next,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
                         Text(
-                          p.title,
-                          textAlign: TextAlign.center,
+                          isLast ? 'Mulai Sekarang' : 'Selanjutnya',
                           style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1E293B),
-                            height: 1.3,
-                            letterSpacing: -0.3,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 16),
-
-                        // Subtitle
-                        Text(
-                          p.subtitle,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w400,
-                            color: Color(0xFF64748B),
-                            height: 1.6,
-                          ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          isLast
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.arrow_forward_rounded,
+                          size: 20,
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
-            ),
-
-            // Dot indicators
-            Padding(
-              padding: const EdgeInsets.only(bottom: 28),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(_pages.length, (i) {
-                  final active = i == _currentPage;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: active ? 24 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? const Color(0xFF2563EB)
-                          : const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  );
-                }),
-              ),
-            ),
-
-            // Next / Mulai button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-              child: SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: _next,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        isLast ? 'Mulai Sekarang' : 'Selanjutnya',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        isLast
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.arrow_forward_rounded,
-                        size: 20,
-                      ),
-                    ],
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _OnboardPage {
@@ -722,21 +704,14 @@ class LoginScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: const Color(0xFF2563EB)
+                                  .withValues(alpha: 0.12),
                               blurRadius: 20,
                               offset: const Offset(0, 8),
                             ),
                           ],
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(28),
-                          child: Image.asset(
-                            'assets/images/app_logo.png',
-                            width: 96,
-                            height: 96,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
+                        child: const AppLogo(size: 96),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -780,8 +755,7 @@ class LoginScreen extends StatelessWidget {
                         ),
                       ),
                       title: 'Login Owner',
-                      description:
-                          'Kelola produk, stok, laporan, keuntungan, dan pengaturan usaha.',
+                      description: 'Kelola produk, stok, laporan, keuntungan, dan pengaturan usaha.',
                       buttonColor: const Color(0xFFF97316),
                       buttonText: 'Masuk sebagai Owner',
                       onTap: () => Navigator.pushNamed(context, '/login/owner'),
@@ -805,11 +779,11 @@ class LoginScreen extends StatelessWidget {
                         ),
                       ),
                       title: 'Login Kasir',
-                      description:
-                          'Fokus transaksi penjualan, cek produk, dan riwayat transaksi.',
+                      description: 'Fokus transaksi penjualan, cek produk, dan riwayat transaksi.',
                       buttonColor: const Color(0xFF7C3AED),
                       buttonText: 'Masuk sebagai Kasir',
-                      onTap: () => Navigator.pushNamed(context, '/login/cashier'),
+                      onTap: () =>
+                          Navigator.pushNamed(context, '/login/cashier'),
                     ),
 
                     const SizedBox(height: 36),
@@ -1005,51 +979,28 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
     try {
       try {
         await _authService.signIn(email: identifier, password: password);
-      } catch (e) {
-        bool loggedIn = false;
-        // Kasir boleh login memakai username. Akun kasir dapat memakai email
-        // internal bersuffix toko, jadi cari email yang tepat dari profil kasir.
-        if (!_isOwner && !raw.contains('@')) {
-          final u = raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '');
-          try {
-            final profiles = await Supabase.instance.client
-                .from('profiles')
-                .select('email')
-                .eq('role', 'cashier')
-                .ilike('email', '$u%@cashier.kedaiqyu.app')
-                .limit(5);
-            for (final p in (profiles as List)) {
-              final em = p['email']?.toString();
-              if (em != null && em.isNotEmpty) {
-                try {
-                  await _authService.signIn(email: em, password: password);
-                  loggedIn = true;
-                  break;
-                } catch (_) {}
-              }
-            }
-          } catch (_) {}
-
-          if (!loggedIn) {
-            final legacy = '$u@cashier.kedaiqyu.local';
-            try {
-              await _authService.signIn(email: legacy, password: password);
-              loggedIn = true;
-            } catch (_) {}
-          }
-        }
-        if (!loggedIn) {
+      } on AuthException catch (e) {
+        if (_isOwner || raw.contains('@') || e.code != 'invalid_credentials') {
           rethrow;
         }
+        final legacy = identifier.replaceFirst(
+          '@cashier.kedaiqyu.app',
+          '@cashier.kedaiqyu.local',
+        );
+        await _authService.signIn(email: legacy, password: password);
       }
 
-      String role;
-      try {
-        role = await _authService.getCurrentUserRole();
-      } catch (_) {
-        // Fail-closed: bila pengecekan role gagal, jangan pernah anggap owner.
-        role = 'cashier';
+      final businessId = await _authService.getCurrentBusinessId(
+        autoCreateIfOwner: _isOwner,
+      );
+      if (!_isOwner && businessId == null) {
+        if (!mounted) return;
+        Navigator.pushNamedAndRemoveUntil(context, '/join-store', (_) => false);
+        return;
       }
+      final role = businessId == null
+          ? 'cashier'
+          : await _authService.getCurrentUserRole(businessId: businessId);
 
       if (!_isOwner && role == 'owner') {
         await _authService.signOut();
@@ -1108,11 +1059,10 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
           msg.contains('invalid password') ||
           msg.contains('wrong password')) {
         errorText = _isOwner
-            ? 'Email atau password salah, atau akun belum terdaftar/terkonfirmasi.'
-            : 'Username atau password salah, atau akun kasir belum terdaftar/terkonfirmasi.';
+            ? 'Email atau password salah, atau akun belum terdaftar.'
+            : 'Username atau password salah, atau akun kasir belum terdaftar.';
       } else if (msg.contains('email not confirmed')) {
-        errorText =
-            'Email belum dikonfirmasi. Silakan cek inbox/spam email Anda.';
+        errorText = 'Akun lama ini belum aktif. Hubungi pengelola KedaiQyu.';
       } else if (msg.contains('user not found')) {
         errorText = 'Akun dengan email ini belum terdaftar.';
       } else if (msg.contains('too many requests') ||
@@ -1137,8 +1087,8 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
           lower.contains('invalid_credentials') ||
           lower.contains('invalid_grant')) {
         errorText = _isOwner
-            ? 'Email atau password salah, atau akun belum terdaftar/terkonfirmasi.'
-            : 'Username atau password salah, atau akun kasir belum terdaftar/terkonfirmasi.';
+            ? 'Email atau password salah, atau akun belum terdaftar.'
+            : 'Username atau password salah, atau akun kasir belum terdaftar.';
       } else if (lower.contains('failed host lookup') ||
           lower.contains('socketexception') ||
           lower.contains('network')) {
@@ -1153,49 +1103,19 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
   }
 
   Future<void> _forgotPassword() async {
-    final emailCtrl = TextEditingController(text: _emailController.text.trim());
-    await showDialog(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Lupa Password'),
-        content: TextField(
-          controller: emailCtrl,
-          keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(
-            labelText: 'Email terdaftar',
-            prefixIcon: Icon(Icons.email_outlined),
-          ),
+        content: Text(
+          _isOwner
+              ? 'Pemulihan otomatis melalui email sementara belum tersedia. Hubungi pengelola KedaiQyu untuk bantuan akun.'
+              : 'Pemulihan otomatis melalui email sementara belum tersedia. Hubungi owner usaha untuk bantuan akun kasir.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final email = emailCtrl.text.trim();
-              if (email.isEmpty || !email.contains('@')) return;
-              Navigator.pop(ctx);
-              try {
-                await _authService.sendPasswordReset(email);
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Tautan pemulihan password telah dikirim.'),
-                    backgroundColor: AppTheme.success,
-                  ),
-                );
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Gagal mengirim tautan: $e'),
-                    backgroundColor: AppTheme.error,
-                  ),
-                );
-              }
-            },
-            child: const Text('Kirim'),
+            child: const Text('Tutup'),
           ),
         ],
       ),
@@ -1216,9 +1136,6 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
         ? 'Masuk sebagai pemilik usaha untuk mengelola KedaiQyu.'
         : 'Masuk sebagai kasir untuk melayani transaksi penjualan.';
     final color = _isOwner ? const Color(0xFFF97316) : const Color(0xFF7C3AED);
-    final icon = _isOwner
-        ? Icons.workspace_premium_rounded
-        : Icons.point_of_sale_rounded;
 
     final idLabel = _isOwner ? 'Email' : 'Username';
     final idHint = _isOwner ? 'nama@email.com' : 'contoh: kasir1';
@@ -1237,174 +1154,176 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
           ),
         ),
         body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: Card(
-                elevation: 2,
-                shadowColor: Colors.black12,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 76,
-                          height: 76,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(icon, size: 40, color: color),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.darkNavy,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          subtitle,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppTheme.secondary,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: _isOwner
-                              ? TextInputType.emailAddress
-                              : TextInputType.text,
-                          decoration: InputDecoration(
-                            labelText: idLabel,
-                            hintText: idHint,
-                            prefixIcon: Icon(idIcon),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return _isOwner
-                                  ? 'Email wajib diisi'
-                                  : 'Username wajib diisi';
-                            }
-                            if (_isOwner && !value.contains('@')) {
-                              return 'Masukkan format email yang valid';
-                            }
-                            if (!_isOwner && value.trim().length < 3) {
-                              return 'Username minimal 3 karakter';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: !_isPasswordVisible,
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _isPasswordVisible
-                                    ? Icons.visibility_off
-                                    : Icons.visibility,
-                              ),
-                              onPressed: () => setState(
-                                () => _isPasswordVisible = !_isPasswordVisible,
-                              ),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: Card(
+                  elevation: 2,
+                  shadowColor: Colors.black12,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 76,
+                            height: 76,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
                             ),
+                            child: const AppLogo(size: 56),
                           ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Password wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: _forgotPassword,
-                            child: const Text('Lupa Password?'),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: color,
-                          ),
-                          onPressed: _isLoading ? null : _login,
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.5,
-                                  ),
-                                )
-                              : Text(
-                                  _isOwner
-                                      ? 'Login sebagai Owner'
-                                      : 'Login sebagai Kasir',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextButton(
-                          onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                            context,
-                            '/login',
-                            (r) => false,
-                          ),
-                          child: const Text('Kembali ke Pilihan Login'),
-                        ),
-                        if (_isOwner) ...[
-                          const Divider(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Text(
-                                'Belum punya akun owner? ',
-                                style: TextStyle(color: AppTheme.secondary),
-                              ),
-                              TextButton(
-                                onPressed: () =>
-                                    Navigator.pushNamed(context, '/register'),
-                                child: const Text('Daftar'),
-                              ),
-                            ],
-                          ),
-                        ] else ...[
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Akun kasir dibuat/dikelola oleh Owner sesuai pengaturan usaha.',
+                          const SizedBox(height: 16),
+                          Text(
+                            title,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppTheme.secondary,
-                              fontSize: 12,
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.darkNavy,
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          Text(
+                            subtitle,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppTheme.secondary,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          TextFormField(
+                            controller: _emailController,
+                            keyboardType: _isOwner
+                                ? TextInputType.emailAddress
+                                : TextInputType.text,
+                            decoration: InputDecoration(
+                              labelText: idLabel,
+                              hintText: idHint,
+                              prefixIcon: Icon(idIcon),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return _isOwner
+                                    ? 'Email wajib diisi'
+                                    : 'Username wajib diisi';
+                              }
+                              if (_isOwner && !value.contains('@')) {
+                                return 'Masukkan format email yang valid';
+                              }
+                              if (!_isOwner && value.trim().length < 3) {
+                                return 'Username minimal 3 karakter';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: !_isPasswordVisible,
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _isPasswordVisible
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                                onPressed: () => setState(
+                                  () =>
+                                      _isPasswordVisible = !_isPasswordVisible,
+                                ),
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Password wajib diisi';
+                              }
+                              return null;
+                            },
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _forgotPassword,
+                              child: const Text('Lupa Password?'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: color,
+                            ),
+                            onPressed: _isLoading ? null : _login,
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  )
+                                : Text(
+                                    _isOwner
+                                        ? 'Login sebagai Owner'
+                                        : 'Login sebagai Kasir',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextButton(
+                            onPressed: () => Navigator.pushNamedAndRemoveUntil(
+                              context,
+                              '/login',
+                              (r) => false,
+                            ),
+                            child: const Text('Kembali ke Pilihan Login'),
+                          ),
+                          if (_isOwner) ...[
+                            const Divider(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text(
+                                  'Belum punya akun owner? ',
+                                  style: TextStyle(color: AppTheme.secondary),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.pushNamed(context, '/register'),
+                                  child: const Text('Daftar'),
+                                ),
+                              ],
+                            ),
+                          ] else ...[
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Akun kasir dibuat/dikelola oleh Owner sesuai pengaturan usaha.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: AppTheme.secondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -1413,9 +1332,8 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1444,36 +1362,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
     try {
-      final hasSession = await _authService.signUp(
+      await _authService.signUp(
         nama: _namaController.text,
         email: _emailController.text,
         password: _passwordController.text,
         namaUsaha: _usahaController.text,
       );
       if (!mounted) return;
-      if (hasSession) {
-        Navigator.pushNamedAndRemoveUntil(
-          context,
-          '/dashboard',
-          (route) => false,
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Pendaftaran berhasil. Silakan verifikasi email terlebih dahulu, lalu login.',
-            ),
-          ),
-        );
-        Navigator.pop(context);
-      }
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/dashboard',
+        (route) => false,
+      );
     } on AuthException catch (e) {
       if (!mounted) return;
+      final message = switch (e.code) {
+        'user_already_exists' => 'Email sudah terdaftar. Silakan login.',
+        'over_request_rate_limit' || 'over_email_send_rate_limit' =>
+          'Terlalu banyak permintaan. Coba lagi beberapa saat.',
+        _ => 'Pendaftaran gagal: ${e.message}',
+      };
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Pendaftaran gagal: ${e.message}'),
-          backgroundColor: AppTheme.error,
-        ),
+        SnackBar(content: Text(message), backgroundColor: AppTheme.error),
       );
     } catch (e) {
       if (!mounted) return;
@@ -1511,332 +1421,298 @@ class _RegisterScreenState extends State<RegisterScreen> {
           title: const Text('Registrasi Pemilik Usaha'),
         ),
         body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(
-                      Icons.storefront_rounded,
-                      size: 65,
-                      color: AppTheme.primary,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Buat Akun KedaiQyu',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.darkNavy,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Daftarkan akun dan usaha Anda sebagai Owner.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                    const SizedBox(height: 30),
-                    TextFormField(
-                      controller: _namaController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama lengkap',
-                        prefixIcon: Icon(Icons.person_outline),
-                      ),
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? 'Nama wajib diisi'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _usahaController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama usaha',
-                        prefixIcon: Icon(Icons.store_outlined),
-                      ),
-                      validator: (v) => v == null || v.trim().isEmpty
-                          ? 'Nama usaha wajib diisi'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                      validator: (v) {
-                        if (v == null || !v.contains('@')) {
-                          return 'Masukkan email yang valid';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: !_showPassword,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _showPassword
-                                ? Icons.visibility_off
-                                : Icons.visibility,
-                          ),
-                          onPressed: () =>
-                              setState(() => _showPassword = !_showPassword),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: AppLogo(size: 65)),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Buat Akun KedaiQyu',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.darkNavy,
                         ),
                       ),
-                      validator: (v) {
-                        if (v == null || v.length < 6) {
-                          return 'Password minimal 6 karakter';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _confirmController,
-                      obscureText: !_showConfirm,
-                      decoration: InputDecoration(
-                        labelText: 'Konfirmasi password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _showConfirm
-                                ? Icons.visibility_off
-                                : Icons.visibility,
-                          ),
-                          onPressed: () =>
-                              setState(() => _showConfirm = !_showConfirm),
-                        ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Daftarkan akun dan usaha Anda sebagai Owner.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
                       ),
-                      validator: (v) {
-                        if (v != _passwordController.text) {
-                          return 'Konfirmasi password tidak cocok';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 28),
-                    SizedBox(
-                      height: 52,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _register,
-                        child: _isLoading
-                            ? const CircularProgressIndicator(
-                                color: Colors.white,
-                              )
-                            : const Text(
-                                'Daftar Sekarang',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
+                      const SizedBox(height: 30),
+                      TextFormField(
+                        controller: _namaController,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama lengkap',
+                          prefixIcon: Icon(Icons.person_outline),
+                        ),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? 'Nama wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _usahaController,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama usaha',
+                          prefixIcon: Icon(Icons.store_outlined),
+                        ),
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? 'Nama usaha wajib diisi'
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: Icon(Icons.email_outlined),
+                        ),
+                        validator: (v) {
+                          if (v == null || !v.contains('@')) {
+                            return 'Masukkan email yang valid';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _passwordController,
+                        obscureText: !_showPassword,
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _showPassword
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            onPressed: () =>
+                                setState(() => _showPassword = !_showPassword),
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.length < 6) {
+                            return 'Password minimal 6 karakter';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _confirmController,
+                        obscureText: !_showConfirm,
+                        decoration: InputDecoration(
+                          labelText: 'Konfirmasi password',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _showConfirm
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                            ),
+                            onPressed: () =>
+                                setState(() => _showConfirm = !_showConfirm),
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v != _passwordController.text) {
+                            return 'Konfirmasi password tidak cocok';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        height: 52,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : _register,
+                          child: _isLoading
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text(
+                                  'Daftar Sekarang',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Sudah punya akun? Login'),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Sudah punya akun? Login'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
 
-class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
+class JoinStoreScreen extends StatefulWidget {
+  const JoinStoreScreen({super.key});
 
   @override
-  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
+  State<JoinStoreScreen> createState() => _JoinStoreScreenState();
 }
 
-class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final passwordController = TextEditingController();
-  final confirmController = TextEditingController();
+class _JoinStoreScreenState extends State<JoinStoreScreen> {
+  final _auth = AuthService();
+  final _codeController = TextEditingController();
+  bool _loading = false;
+  String? _storeName;
+  String? _error;
 
-  bool isLoading = false;
-  bool obscurePassword = true;
-  bool obscureConfirm = true;
-
-  Future<void> updatePassword() async {
-    final password = passwordController.text;
-    final confirm = confirmController.text;
-
-    if (password.length < 8) {
-      showMessage('Password minimal 8 karakter.');
+  Future<void> _submit() async {
+    final code = _codeController.text.trim();
+    if (code.isEmpty) {
+      setState(() => _error = 'Masukkan kode undangan dari owner.');
       return;
     }
 
-    if (password != confirm) {
-      showMessage('Konfirmasi password tidak cocok.');
-      return;
-    }
-
-    setState(() => isLoading = true);
-
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      await Supabase.instance.client.auth.updateUser(
-        UserAttributes(password: password),
+      final result = await _auth.checkCashierInvitation(
+        code,
+        confirm: _storeName != null,
       );
-
-      await Supabase.instance.client.auth.signOut();
-
       if (!mounted) return;
 
-      showMessage('Password berhasil diperbarui.');
-
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-    } on AuthException catch (e) {
-      showMessage(e.message);
-    } catch (e) {
-      showMessage('Terjadi kesalahan: $e');
-    } finally {
-      if (mounted) {
-        setState(() => isLoading = false);
+      switch (result['status']) {
+        case 'preview':
+          setState(() => _storeName = result['business_name'] as String);
+        case 'joined':
+          await OfflineCacheService().setActiveBusiness(
+            result['business_id'] as String,
+          );
+          if (!mounted) return;
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            '/cashier-dashboard',
+            (_) => false,
+          );
+        default:
+          setState(() {
+            _storeName = null;
+            _error = result['status'] == 'limited'
+                ? 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'
+                : 'Kode tidak dapat digunakan. Periksa kode atau minta kode baru ke owner.';
+          });
       }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Undangan belum bisa diperiksa. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _logout() async {
+    try {
+      await _auth.signOut();
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Belum bisa keluar. Coba lagi.');
+    }
   }
 
   @override
   void dispose() {
-    passwordController.dispose();
-    confirmController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Center(
+    final storeName = _storeName;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            AppLogo(size: 28),
+            SizedBox(width: 8),
+            Text('Gabung Toko'),
+          ],
+        ),
+      ),
+      body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 450),
-            child: Container(
-              padding: const EdgeInsets.all(28),
-              decoration: BoxDecoration(
-                color: AppTheme.white,
-                borderRadius: BorderRadius.circular(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                storeName == null
+                    ? 'Masukkan kode undangan yang diberikan owner toko.'
+                    : 'Konfirmasi bahwa kamu bekerja di toko $storeName.',
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(
-                    Icons.lock_reset_rounded,
-                    size: 65,
-                    color: AppTheme.primary,
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Buat Password Baru',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.darkNavy,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Silakan masukkan password baru untuk akun KedaiQyu.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.secondary),
-                  ),
-                  const SizedBox(height: 28),
-
-                  TextField(
-                    controller: passwordController,
-                    obscureText: obscurePassword,
-                    decoration: InputDecoration(
-                      labelText: 'Password Baru',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        onPressed: () {
-                          setState(() {
-                            obscurePassword = !obscurePassword;
-                          });
-                        },
-                        icon: Icon(
-                          obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  TextField(
-                    controller: confirmController,
-                    obscureText: obscureConfirm,
-                    decoration: InputDecoration(
-                      labelText: 'Konfirmasi Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        onPressed: () {
-                          setState(() {
-                            obscureConfirm = !obscureConfirm;
-                          });
-                        },
-                        icon: Icon(
-                          obscureConfirm
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  ElevatedButton(
-                    onPressed: isLoading ? null : updatePassword,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: AppTheme.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text('Simpan Password Baru'),
-                  ),
-                ],
+              const SizedBox(height: 16),
+              TextField(
+                controller: _codeController,
+                enabled: !_loading,
+                maxLength: 32,
+                autocorrect: false,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: 'Kode undangan',
+                  hintText: 'K7MD-4X9T-P6QW',
+                  errorText: _error,
+                  errorMaxLines: 3,
+                ),
+                onChanged: (_) {
+                  if (_storeName != null || _error != null) {
+                    setState(() {
+                      _storeName = null;
+                      _error = null;
+                    });
+                  }
+                },
               ),
-            ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _loading ? null : _submit,
+                child: Text(
+                  _loading
+                      ? 'Memeriksa…'
+                      : storeName == null
+                      ? 'Periksa kode'
+                      : 'Gabung',
+                ),
+              ),
+              TextButton(
+                onPressed: _loading ? null : _logout,
+                child: const Text('Keluar'),
+              ),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
-}
-

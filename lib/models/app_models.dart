@@ -1,4 +1,4 @@
-﻿import '../config/app_config.dart';
+import '../config/app_config.dart';
 
 class CategoryModel {
   final String id;
@@ -425,4 +425,3 @@ class TransactionModel {
     );
   }
 }
-

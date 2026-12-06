@@ -1,8 +1,10 @@
-﻿import '../config/app_config.dart';
+import '../config/app_config.dart';
 import '../models/app_models.dart';
 import 'auth_service.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -73,7 +75,10 @@ class OfflineCacheService {
     final prefs = await SharedPreferences.getInstance();
     final bid = prefs.getString(_keyActiveBusiness);
     if (bid == null || bid.isEmpty) return;
-    await prefs.setString(_scopedKey(prefs, _keyProducts), jsonEncode(products));
+    await prefs.setString(
+      _scopedKey(prefs, _keyProducts),
+      jsonEncode(products),
+    );
     await prefs.setString(
       _scopedKey(prefs, _keyLastSync),
       WibTime.nowUtc().toIso8601String(),
@@ -236,8 +241,8 @@ class OfflineCacheService {
       final list = await _readAllPending(prefs);
       bool updated = false;
       for (int i = 0; i < list.length; i++) {
-        final itemKey =
-            (list[i]['client_tx_id'] ?? list[i]['id'] ?? '').toString();
+        final itemKey = (list[i]['client_tx_id'] ?? list[i]['id'] ?? '')
+            .toString();
         if (itemKey == localId || list[i]['id']?.toString() == localId) {
           list[i] = {...list[i], ...patch};
           updated = true;
@@ -315,6 +320,16 @@ class OfflineCacheService {
     await prefs.remove(_scopedKey(prefs, _keyLastSync));
   }
 
+  Future<void> removeAccountData(String userId) async {
+    await _withPendingLock(() async {
+      final prefs = await SharedPreferences.getInstance();
+      final list = await _readAllPending(prefs);
+      list.removeWhere((row) => row['user_id'] == userId);
+      await prefs.setString(_keyPendingTransactions, jsonEncode(list));
+    });
+    await clearSessionCache();
+  }
+
   /// Hapus semua cache (termasuk antrian offline). Gunakan hanya untuk reset total.
   Future<void> clearAll() async {
     final prefs = await SharedPreferences.getInstance();
@@ -376,11 +391,11 @@ class ExpenseService {
       final err = _auth.lastEnsureError;
       if (err != null && err.isNotEmpty) {
         throw Exception(
-          'Gagal menghubungkan toko ($err). Pastikan script "supabase_setup.sql" sudah dijalankan di Supabase SQL Editor.',
+          'Gagal menghubungkan toko ($err). Pastikan migrasi database di supabase/migrations/ sudah diterapkan.',
         );
       }
       throw Exception(
-        'Toko belum terhubung ke database. Pastikan script "supabase_setup.sql" sudah dijalankan di Supabase Dashboard (SQL Editor).',
+        'Toko belum terhubung ke database. Pastikan migrasi database di supabase/migrations/ sudah diterapkan.',
       );
     }
     final uid = _supabase.auth.currentUser?.id;

@@ -20,6 +20,10 @@ major_version = 17
 enabled = true
 port = 55433
 
+[local_smtp]
+enabled = true
+port = 55434
+
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
@@ -27,8 +31,16 @@ additional_redirect_urls = ["http://localhost:3000"]
 jwt_expiry = 3600
 enable_signup = true
 
+[auth.email]
+enable_confirmations = false
+double_confirm_changes = true
+secure_password_change = true
+
 [storage]
 enabled = true
 
 [analytics]
 enabled = false
+
+[functions.delete-account]
+verify_jwt = false

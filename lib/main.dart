@@ -45,12 +45,6 @@ class _KedaiQyuAppState extends State<KedaiQyuApp> {
     authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((
       data,
     ) {
-      if (data.event == AuthChangeEvent.passwordRecovery) {
-        navigatorKey.currentState?.pushNamedAndRemoveUntil(
-          '/reset-password',
-          (route) => false,
-        );
-      }
       if (data.event == AuthChangeEvent.signedOut) {
         _handleSignedOut();
       } else if (data.event == AuthChangeEvent.signedIn) {
@@ -136,13 +130,13 @@ class _KedaiQyuAppState extends State<KedaiQyuApp> {
         '/register': (context) => const RegisterScreen(),
         '/dashboard': (context) => const DashboardScreen(),
         '/owner-dashboard': (context) => const OwnerDashboardScreen(),
+        '/join-store': (context) => const JoinStoreScreen(),
         '/cashier-dashboard': (context) => const CashierDashboardScreen(),
         '/cashier-management': (context) => const CashierManagementScreen(),
         '/products': (context) => const ProductScreen(),
         '/cashier': (context) => const CashierScreen(),
         '/reports': (context) => const ReportScreen(),
         '/report': (context) => const ReportScreen(),
-        '/reset-password': (context) => const ResetPasswordScreen(),
       },
     );
   }

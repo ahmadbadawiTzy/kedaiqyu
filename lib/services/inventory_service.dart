@@ -1,8 +1,9 @@
-﻿import '../config/app_config.dart';
+import '../config/app_config.dart';
 import '../data/default_sembako_products.dart';
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
 import '../services/offline_and_expense_service.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +37,9 @@ class CategoryService {
           .order('nama');
 
       final list = (res as List)
-          .map((e) => CategoryModel.fromMap(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => CategoryModel.fromMap(Map<String, dynamic>.from(e as Map)),
+          )
           .toList();
 
       if (list.isEmpty && autoSeed) {
@@ -45,7 +48,9 @@ class CategoryService {
 
       // ✅ Simpan ke cache lokal untuk offline
       await _cache.cacheCategories(
-        list.map((c) => {'id': c.id, 'nama': c.nama, 'business_id': bid}).toList(),
+        list
+            .map((c) => {'id': c.id, 'nama': c.nama, 'business_id': bid})
+            .toList(),
       );
 
       return list;
@@ -72,7 +77,9 @@ class CategoryService {
           .select()
           .order('nama');
       return (res as List)
-          .map((e) => CategoryModel.fromMap(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => CategoryModel.fromMap(Map<String, dynamic>.from(e as Map)),
+          )
           .toList();
     } catch (_) {
       return [];
@@ -91,20 +98,17 @@ class CategoryService {
       final err = _auth.lastEnsureError;
       if (err != null && err.isNotEmpty) {
         throw Exception(
-          'Gagal menghubungkan toko ($err). Pastikan script "supabase_setup.sql" sudah dijalankan di Supabase SQL Editor.',
+          'Gagal menghubungkan toko ($err). Pastikan migrasi database di supabase/migrations/ sudah diterapkan.',
         );
       }
       throw Exception(
-        'Toko belum terhubung ke database. Pastikan script "supabase_setup.sql" sudah dijalankan di Supabase Dashboard (SQL Editor).',
+        'Toko belum terhubung ke database. Pastikan migrasi database di supabase/migrations/ sudah diterapkan.',
       );
     }
     try {
       final res = await _supabase
           .from('categories')
-          .insert({
-            'business_id': bid,
-            'nama': name,
-          })
+          .insert({'business_id': bid, 'nama': name})
           .select()
           .single();
       return CategoryModel.fromMap(Map<String, dynamic>.from(res as Map));
@@ -175,10 +179,7 @@ class ProductService {
       return await existingFuture;
     }
 
-    final future = _performSeedDefaultSembakoProducts(
-      businessId,
-      force: force,
-    );
+    final future = _performSeedDefaultSembakoProducts(businessId, force: force);
     _activeSeeds[businessId] = future;
     try {
       return await future;
@@ -323,7 +324,9 @@ class ProductService {
         : 'jpg';
     const allowed = {'jpg', 'jpeg', 'png', 'webp'};
     if (!allowed.contains(ext)) {
-      throw Exception('Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.');
+      throw Exception(
+        'Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP.',
+      );
     }
 
     final businessId = await _authService.getCurrentBusinessId();
@@ -338,16 +341,18 @@ class ProductService {
         : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
 
     try {
-      await _supabase.storage.from('products').uploadBinary(
-        fileName,
-        bytes,
-        fileOptions: FileOptions(contentType: mime, upsert: true),
-      );
+      await _supabase.storage
+          .from('products')
+          .uploadBinary(
+            fileName,
+            bytes,
+            fileOptions: FileOptions(contentType: mime, upsert: true),
+          );
       return _supabase.storage.from('products').getPublicUrl(fileName);
     } on StorageException catch (e) {
       throw Exception(
         'Gagal mengunggah foto produk: ${e.message}. '
-        'Pastikan bucket "products" sudah dibuat (lihat migration_security_hardening.sql).',
+        'Pastikan bucket "products" sudah dibuat (lihat 20261205000003_security_hardening.sql).',
       );
     }
   }
@@ -356,7 +361,8 @@ class ProductService {
     String? search,
     String? categoryId,
   }) async {
-    final isUnfiltered = (search == null || search.trim().isEmpty) &&
+    final isUnfiltered =
+        (search == null || search.trim().isEmpty) &&
         (categoryId == null || categoryId.isEmpty);
 
     final businessId = await _authService.getCurrentBusinessId();
@@ -367,15 +373,16 @@ class ProductService {
     }
     final role = await _authService.getCurrentUserRole(businessId: businessId);
     final isOwner = role == 'owner';
-    final trimmedSearch =
-        (search != null && search.trim().isNotEmpty) ? search.trim() : null;
+    final trimmedSearch = (search != null && search.trim().isNotEmpty)
+        ? search.trim()
+        : null;
     final effectiveCategoryId =
         (categoryId != null && categoryId.isNotEmpty && categoryId != 'none')
         ? categoryId
         : null;
 
     // Owner: pakai RPC yang menyertakan harga_beli. Kasir tidak boleh menerima
-    // kolom biaya (lihat column grants di migration_security_hardening.sql).
+    // kolom biaya (lihat column grants di 20261205000003_security_hardening.sql).
     if (isOwner) {
       try {
         final res = await _supabase.rpc(
@@ -390,9 +397,7 @@ class ProductService {
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
         if (categoryId == 'none') {
-          rawList = rawList
-              .where((e) => e['kategori_id'] == null)
-              .toList();
+          rawList = rawList.where((e) => e['kategori_id'] == null).toList();
         }
         if (isUnfiltered) {
           await _cache.cacheProducts(rawList);
@@ -429,7 +434,10 @@ class ProductService {
       }
       final res = await query.order('nama');
       final rawList = (res as List)
-          .map((e) => _sanitizeForRole(Map<String, dynamic>.from(e as Map), isOwner))
+          .map(
+            (e) =>
+                _sanitizeForRole(Map<String, dynamic>.from(e as Map), isOwner),
+          )
           .toList();
 
       if (isUnfiltered) {
@@ -458,7 +466,12 @@ class ProductService {
         }
         final res = await q.order('nama');
         final rawList = (res as List)
-            .map((e) => _sanitizeForRole(Map<String, dynamic>.from(e as Map), isOwner))
+            .map(
+              (e) => _sanitizeForRole(
+                Map<String, dynamic>.from(e as Map),
+                isOwner,
+              ),
+            )
             .toList();
         if (isUnfiltered) {
           await _cache.cacheProducts(rawList);
@@ -474,7 +487,9 @@ class ProductService {
 
         if (trimmedSearch != null) {
           final q = trimmedSearch.toLowerCase();
-          results = results.where((p) => p.nama.toLowerCase().contains(q)).toList();
+          results = results
+              .where((p) => p.nama.toLowerCase().contains(q))
+              .toList();
         }
         if (categoryId != null && categoryId.isNotEmpty) {
           if (categoryId == 'none') {
@@ -498,11 +513,11 @@ class ProductService {
       final err = _authService.lastEnsureError;
       if (err != null && err.isNotEmpty) {
         throw Exception(
-          'Gagal menghubungkan toko ($err). Pastikan script "supabase_setup.sql" sudah dijalankan di Supabase SQL Editor.',
+          'Gagal menghubungkan toko ($err). Pastikan migrasi database di supabase/migrations/ sudah diterapkan.',
         );
       }
       throw Exception(
-        'Toko belum terhubung ke database. Pastikan script "supabase_setup.sql" sudah dijalankan di Supabase Dashboard (SQL Editor).',
+        'Toko belum terhubung ke database. Pastikan migrasi database di supabase/migrations/ sudah diterapkan.',
       );
     }
     final userId = _supabase.auth.currentUser?.id;
@@ -609,4 +624,3 @@ class ProductService {
     }
   }
 }
-

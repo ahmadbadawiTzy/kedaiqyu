@@ -17,12 +17,22 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: ${{ secrets.SUPABASE_DB_URL != '' }}
     steps:
+      - name: Check backup configuration
+        id: config
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [[ -n "$SUPABASE_DB_URL" ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install PostgreSQL client
+        if: steps.config.outputs.enabled == 'true'
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Dump database (schema + data)
+        if: steps.config.outputs.enabled == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
@@ -34,6 +44,7 @@ jobs:
           ls -lh backup
 
       - name: Upload backup artifact (temporary)
+        if: steps.config.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: kedaiqyu-db-backup

@@ -1,10 +1,14 @@
 # Miscellaneous
 .env
+.env.*
 *.env
+*.env.*
+!.env.example
 *.class
 *.log
 *.pyc
 __pycache__/
+.venv/
 *.swp
 .DS_Store
 .atom/
@@ -36,12 +40,22 @@ migrate_working_dir/
 .pub/
 build/
 /coverage/
+/backup/
+*.apk
+*.aab
 
 # Symbolication related
 app.*.symbols
 
 # Obfuscation related
 app.*.map.json
+
+# Signing credentials
+key.properties
+*.jks
+*.keystore
+*.p12
+*.key
 
 # Android Studio will place build artifacts here
 /android/app/debug
