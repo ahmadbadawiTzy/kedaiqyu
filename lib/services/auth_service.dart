@@ -436,6 +436,64 @@ class AuthService {
     };
   }
 
+  /// Memperbarui nama profil pengguna yang sedang login (Owner maupun Kasir).
+  /// Divalidasi oleh RLS `profiles_update_own` (`id = auth.uid()`).
+  Future<void> updateProfileName(String nama) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('Sesi login telah berakhir.');
+    final cleanName = nama.trim();
+    if (cleanName.length < 2) {
+      throw Exception('Nama profil minimal 2 karakter.');
+    }
+    try {
+      await _supabase
+          .from('profiles')
+          .update({'nama': cleanName})
+          .eq('id', user.id)
+          .select('id')
+          .single();
+      if (_cachedProfile != null && _cachedUserId == user.id) {
+        _cachedProfile = {..._cachedProfile!, 'nama': cleanName};
+      } else {
+        _cachedProfile = null;
+      }
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
+    }
+  }
+
+  /// Memperbarui nama toko (khusus Owner).
+  /// Divalidasi oleh RLS `businesses_update_owner` (`is_business_owner(id)`).
+  Future<void> updateBusinessName(String namaUsaha) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('Sesi login telah berakhir.');
+    final cleanName = namaUsaha.trim();
+    if (cleanName.length < 2) {
+      throw Exception('Nama toko minimal 2 karakter.');
+    }
+    final businessId = await getCurrentBusinessId(autoCreateIfOwner: false);
+    if (businessId == null || businessId.isEmpty) {
+      throw Exception('Toko belum terhubung.');
+    }
+    final role = await getCurrentUserRole(businessId: businessId);
+    if (role != 'owner') {
+      throw Exception('Hanya Owner yang dapat mengubah nama toko.');
+    }
+    try {
+      await _supabase
+          .from('businesses')
+          .update({'nama_usaha': cleanName})
+          .eq('id', businessId)
+          .select('id')
+          .single();
+      if (_cachedUserId == user.id && _cachedBusinessId == businessId) {
+        _cachedBusinessName = cleanName;
+      }
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
+    }
+  }
+
   Future<Map<String, dynamic>> checkCashierInvitation(
     String code, {
     required bool confirm,

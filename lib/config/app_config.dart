@@ -58,6 +58,15 @@ class AppTheme {
   static const Color warning = Color(0xFFF59E0B);
   static const Color error = Color(0xFFEF4444);
 
+  /// Menampilkan SnackBar tanpa menumpuk antrian alert sebelumnya.
+  static void showSnackBar(BuildContext context, SnackBar snackBar) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(snackBar);
+  }
+
   static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     scaffoldBackgroundColor: background,
@@ -432,3 +441,36 @@ class WibTime {
     return '$date-$time';
   }
 }
+
+/// Membungkus konten dialog agar seluruh [ChangeNotifier] (seperti
+/// [TextEditingController]) baru di-dispose setelah route dialog selesai
+/// di-unmount oleh Flutter, mencegah error "used after being disposed"
+/// selama animasi penutupan dialog.
+class ManagedDialogControllers extends StatefulWidget {
+  final List<ChangeNotifier> controllers;
+  final WidgetBuilder builder;
+
+  const ManagedDialogControllers({
+    super.key,
+    required this.controllers,
+    required this.builder,
+  });
+
+  @override
+  State<ManagedDialogControllers> createState() =>
+      _ManagedDialogControllersState();
+}
+
+class _ManagedDialogControllersState extends State<ManagedDialogControllers> {
+  @override
+  void dispose() {
+    for (final c in widget.controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}
+

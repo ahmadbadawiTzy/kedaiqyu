@@ -93,4 +93,4 @@ dan memerlukan paket Python `python-docx`.
 
 ## Lisensi
 
-Proyek ini dikembangkan untuk kebutuhan manajemen toko sembako KedaiQyu.
+Proyek ini dirilis dengan lisensi [MIT](LICENSE).

@@ -19,6 +19,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Map<String, dynamic>? _data;
   bool _loading = true;
 
+  bool get _isOwner {
+    final serverRole = _data?['role']?.toString().toLowerCase();
+    if (serverRole != null && serverRole.isNotEmpty) {
+      return widget.isOwner && serverRole == 'owner';
+    }
+    return widget.isOwner;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -27,93 +35,304 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final d = await _auth.getCurrentBusinessData();
-    if (!mounted) return;
-    setState(() {
-      _data = d;
-      _loading = false;
-    });
+    try {
+      final d = await _auth.getCurrentBusinessData();
+      if (!mounted) return;
+      setState(() {
+        _data = d;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      AppTheme.showSnackBar(
+        context,
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppTheme.error,
+        ),
+      );
+    }
   }
 
-  Future<void> _changePassword() async {
+  Future<void> _promptSingleFieldEdit({
+    required String title,
+    required String label,
+    required String initialValue,
+    required String emptyError,
+    required String successMessage,
+    required Future<void> Function(String value) onSave,
+  }) async {
     final formKey = GlobalKey<FormState>();
-    var currentPassword = '';
-    var newPassword = '';
-    final confirmed = await showDialog<bool>(
+    final ctrl = TextEditingController(text: initialValue);
+    bool isSaving = false;
+    String? submitError;
+
+    final updated = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ubah Password'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password saat ini',
-                ),
-                onChanged: (value) => currentPassword = value,
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Password wajib diisi.'
-                    : null,
+      barrierDismissible: false,
+      builder: (ctx) => ManagedDialogControllers(
+        controllers: [ctrl],
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setS) => AlertDialog(
+            title: Text(title),
+            content: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (submitError != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: Text(
+                        submitError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF991B1B),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextFormField(
+                    controller: ctrl,
+                    enabled: !isSaving,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(labelText: label),
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.isEmpty) return emptyError;
+                      if (trimmed.length < 2) return '$label minimal 2 karakter.';
+                      return null;
+                    },
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password baru'),
-                onChanged: (value) => newPassword = value,
-                validator: (value) => value == null || value.length < 6
-                    ? 'Password minimal 6 karakter.'
-                    : null,
+            ),
+            actions: [
+              TextButton(
+                onPressed: isSaving ? null : () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Konfirmasi password baru',
-                ),
-                validator: (value) => value != newPassword
-                    ? 'Konfirmasi password tidak cocok.'
-                    : null,
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        setS(() {
+                          isSaving = true;
+                          submitError = null;
+                        });
+                        try {
+                          await onSave(ctrl.text.trim());
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx, true);
+                        } catch (e) {
+                          if (!ctx.mounted) return;
+                          setS(() {
+                            isSaving = false;
+                            submitError = e.toString().replaceFirst(
+                              'Exception: ',
+                              '',
+                            );
+                          });
+                        }
+                      },
+                child: isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Simpan'),
               ),
             ],
           ),
         ),
-        scrollable: true,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
     );
-    if (confirmed != true || !mounted) return;
 
-    try {
-      await _auth.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
+    if (updated == true && mounted) {
+      AppTheme.showSnackBar(
+        context,
+        SnackBar(
+          content: Text(successMessage),
+          backgroundColor: AppTheme.success,
+        ),
       );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      await _load();
+    }
+  }
+
+  Future<void> _editProfileName() {
+    return _promptSingleFieldEdit(
+      title: 'Ubah Nama Profil',
+      label: 'Nama Lengkap',
+      initialValue: (_data?['nama_user'] ?? '').toString(),
+      emptyError: 'Nama wajib diisi.',
+      successMessage: 'Profil akun berhasil diperbarui.',
+      onSave: _auth.updateProfileName,
+    );
+  }
+
+  Future<void> _editBusinessName() {
+    if (!_isOwner) return Future.value();
+    return _promptSingleFieldEdit(
+      title: 'Ubah Nama Toko',
+      label: 'Nama Toko',
+      initialValue: (_data?['nama_usaha'] ?? '').toString(),
+      emptyError: 'Nama toko wajib diisi.',
+      successMessage: 'Nama toko berhasil diperbarui.',
+      onSave: _auth.updateBusinessName,
+    );
+  }
+
+  Future<void> _changePassword() async {
+    final formKey = GlobalKey<FormState>();
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    bool isSaving = false;
+    String? submitError;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => ManagedDialogControllers(
+        controllers: [currentCtrl, newCtrl, confirmCtrl],
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setS) => AlertDialog(
+            title: const Text('Ubah Password'),
+            content: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (submitError != null) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: Text(
+                        submitError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF991B1B),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  TextFormField(
+                    controller: currentCtrl,
+                    enabled: !isSaving,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password saat ini',
+                    ),
+                    validator: (value) => value == null || value.isEmpty
+                        ? 'Password wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: newCtrl,
+                    enabled: !isSaving,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password baru',
+                    ),
+                    validator: (value) => value == null || value.length < 6
+                        ? 'Password minimal 6 karakter.'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: confirmCtrl,
+                    enabled: !isSaving,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Konfirmasi password baru',
+                    ),
+                    validator: (value) => value != newCtrl.text
+                        ? 'Konfirmasi password tidak cocok.'
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+            scrollable: true,
+            actions: [
+              TextButton(
+                onPressed: isSaving ? null : () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: isSaving
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        setS(() {
+                          isSaving = true;
+                          submitError = null;
+                        });
+                        try {
+                          await _auth.changePassword(
+                            currentPassword: currentCtrl.text,
+                            newPassword: newCtrl.text,
+                          );
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx, true);
+                        } catch (e) {
+                          if (!ctx.mounted) return;
+                          setS(() {
+                            isSaving = false;
+                            submitError = e.toString().replaceFirst(
+                              'Exception: ',
+                              '',
+                            );
+                          });
+                        }
+                      },
+                child: isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Simpan'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      AppTheme.showSnackBar(
+        context,
         const SnackBar(
           content: Text('Password berhasil diperbarui.'),
           backgroundColor: AppTheme.success,
         ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal: $e'), backgroundColor: AppTheme.error),
       );
     }
   }
@@ -126,6 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isOwner = _isOwner;
     return AppBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -147,11 +367,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : SafeArea(
-                top: false,
-                child: ListView(
+        body: SafeArea(
+          top: false,
+          child: _loading
+              ? ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Container(
+                      height: 164,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Center(child: CircularProgressIndicator()),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      height: 84,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ],
+                )
+              : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
                     Card(
@@ -160,23 +408,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Informasi Akun',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'Profil Akun',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _editProfileName,
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Ubah Nama'),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
                             _row('Nama', _data?['nama_user'] ?? '-'),
                             _row('Email', _data?['email'] ?? '-'),
                             _row(
                               'Peran',
-                              (_data?['role'] == 'owner') ? 'Owner' : 'Cashier',
+                              isOwner ? 'Owner' : 'Kasir',
                             ),
-                            _row('Usaha', _data?['nama_usaha'] ?? '-'),
                           ],
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        leading: const Icon(
+                          Icons.storefront_outlined,
+                          color: AppTheme.primary,
+                        ),
+                        title: const Text(
+                          'Informasi Toko',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        subtitle: Text(
+                          _data?['nama_usaha'] ?? '-',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: isOwner
+                            ? const Icon(
+                                Icons.edit_outlined,
+                                size: 20,
+                                color: AppTheme.primary,
+                              )
+                            : null,
+                        onTap: isOwner ? _editBusinessName : null,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -193,7 +494,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: _changePassword,
                     ),
                     const SizedBox(height: 8),
-                    if (widget.isOwner) ...[
+                    if (isOwner) ...[
                       ListTile(
                         tileColor: Colors.white,
                         shape: RoundedRectangleBorder(
@@ -211,28 +512,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             builder: (_) => const CashierManagementScreen(),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      ListTile(
-                        tileColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        leading: const Icon(
-                          Icons.info_outline,
-                          color: AppTheme.secondary,
-                        ),
-                        title: const Text('Informasi Usaha'),
-                        subtitle: Text(_data?['nama_usaha'] ?? '-'),
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Pengubahan nama usaha dapat ditambahkan melalui pengaturan lanjutan.',
-                              ),
-                            ),
-                          );
-                        },
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -268,7 +547,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -345,7 +624,7 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
   }
 
   void _showInvitationError(Object error) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppTheme.showSnackBar(context, 
       SnackBar(
         content: Text(error.toString().replaceFirst('Exception: ', '')),
         backgroundColor: AppTheme.error,
@@ -534,7 +813,7 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
     try {
       await _memberService.removeMember(userId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         const SnackBar(
           content: Text('Kasir berhasil dihapus dari usaha.'),
           backgroundColor: AppTheme.success,
@@ -543,7 +822,7 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text(e.toString().replaceFirst('Exception: ', '')),
           backgroundColor: AppTheme.error,
@@ -769,7 +1048,7 @@ class CashierInvitationDialog extends StatelessWidget {
   Future<void> _copyCode(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: code));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppTheme.showSnackBar(context, 
       const SnackBar(
         content: Text('Kode undangan disalin.'),
         backgroundColor: AppTheme.success,
@@ -805,7 +1084,7 @@ class CashierInvitationDialog extends StatelessWidget {
   ) async {
     await Clipboard.setData(ClipboardData(text: message));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppTheme.showSnackBar(context, 
       const SnackBar(
         content: Text('Share tidak tersedia. Pesan undangan disalin.'),
       ),

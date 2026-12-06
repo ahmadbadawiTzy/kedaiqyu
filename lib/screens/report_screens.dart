@@ -41,6 +41,7 @@ class _ReportScreenState extends State<ReportScreen>
   double _totalBiaya = 0;
   double _labaBersih = 0;
   int _jumlahTransaksi = 0;
+  int _totalItemTerjual = 0;
 
   // Data lists
   List<TransactionModel> _txList = [];
@@ -152,6 +153,7 @@ class _ReportScreenState extends State<ReportScreen>
       double totalPenjualan = 0;
       double totalModal = 0;
       double labaKotor = 0;
+      int totalItemsSold = 0;
       final topProductsMap = <String, int>{};
 
       final enrichedList = <TransactionModel>[];
@@ -163,38 +165,45 @@ class _ReportScreenState extends State<ReportScreen>
             : t;
         enrichedList.add(full);
 
-        totalModal += full.totalModal;
-
-        final itemProfit = full.totalKeuntungan;
-        labaKotor += itemProfit > 0
-            ? itemProfit
-            : (full.total - full.totalModal);
-
         for (final it in full.items) {
-          topProductsMap[it.namaProduk] =
-              (topProductsMap[it.namaProduk] ?? 0) + it.jumlah;
+          totalItemsSold += it.jumlah;
+          if (isOwner) {
+            topProductsMap[it.namaProduk] =
+                (topProductsMap[it.namaProduk] ?? 0) + it.jumlah;
+          }
+        }
+
+        if (isOwner) {
+          totalModal += full.totalModal;
+          final itemProfit = full.totalKeuntungan;
+          labaKotor += itemProfit > 0
+              ? itemProfit
+              : (full.total - full.totalModal);
         }
       }
 
       double totalBiaya = 0;
-      for (final e in expenses) {
-        totalBiaya += e.jumlah;
+      if (isOwner) {
+        for (final e in expenses) {
+          totalBiaya += e.jumlah;
+        }
       }
 
-      final labaBersih = labaKotor - totalBiaya;
+      final labaBersih = isOwner ? (labaKotor - totalBiaya) : 0.0;
 
       if (!mounted) return;
       setState(() {
         _isOwner = isOwner;
         _totalPenjualan = totalPenjualan;
-        _totalModal = totalModal;
-        _labaKotor = labaKotor;
-        _totalBiaya = totalBiaya;
+        _totalModal = isOwner ? totalModal : 0;
+        _labaKotor = isOwner ? labaKotor : 0;
+        _totalBiaya = isOwner ? totalBiaya : 0;
         _labaBersih = labaBersih;
         _jumlahTransaksi = successTxs.length;
+        _totalItemTerjual = totalItemsSold;
         _txList = enrichedList;
-        _topProducts = topProductsMap;
-        _expenseList = expenses;
+        _topProducts = isOwner ? topProductsMap : const {};
+        _expenseList = isOwner ? expenses : const [];
         _loading = false;
         _errorMessage = null;
       });
@@ -345,6 +354,8 @@ class _ReportScreenState extends State<ReportScreen>
     final jumlahCtrl = TextEditingController();
     final ketCtrl = TextEditingController();
     String kategori = 'Operasional';
+    bool isSaving = false;
+    String? submitError;
 
     final categories = [
       'Operasional',
@@ -359,8 +370,11 @@ class _ReportScreenState extends State<ReportScreen>
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dlgCtx) => StatefulBuilder(
-        builder: (dlgCtx, setS) => AlertDialog(
+      barrierDismissible: false,
+      builder: (dlgCtx) => ManagedDialogControllers(
+        controllers: [namaCtrl, jumlahCtrl, ketCtrl],
+        builder: (dlgCtx) => StatefulBuilder(
+          builder: (dlgCtx, setS) => AlertDialog(
           insetPadding: const EdgeInsets.symmetric(
             horizontal: 20,
             vertical: 24,
@@ -384,8 +398,28 @@ class _ReportScreenState extends State<ReportScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (submitError != null) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFCA5A5)),
+                    ),
+                    child: Text(
+                      submitError!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF991B1B),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: namaCtrl,
+                  enabled: !isSaving,
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     labelText: 'Nama Biaya *',
@@ -413,11 +447,14 @@ class _ReportScreenState extends State<ReportScreen>
                         ),
                       )
                       .toList(),
-                  onChanged: (v) => setS(() => kategori = v ?? 'Operasional'),
+                  onChanged: isSaving
+                      ? null
+                      : (v) => setS(() => kategori = v ?? 'Operasional'),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: jumlahCtrl,
+                  enabled: !isSaving,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Nominal Biaya (Rp) *',
@@ -428,6 +465,7 @@ class _ReportScreenState extends State<ReportScreen>
                 const SizedBox(height: 12),
                 TextField(
                   controller: ketCtrl,
+                  enabled: !isSaving,
                   decoration: const InputDecoration(
                     labelText: 'Keterangan Tambahan (opsional)',
                     prefixIcon: Icon(Icons.notes_rounded),
@@ -438,7 +476,7 @@ class _ReportScreenState extends State<ReportScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dlgCtx, false),
+              onPressed: isSaving ? null : () => Navigator.pop(dlgCtx, false),
               child: const Text('Batal'),
             ),
             ElevatedButton(
@@ -450,58 +488,76 @@ class _ReportScreenState extends State<ReportScreen>
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () => Navigator.pop(dlgCtx, true),
-              child: const Text('Simpan Biaya'),
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      final nama = namaCtrl.text.trim();
+                      final jml =
+                          double.tryParse(jumlahCtrl.text.trim()) ?? 0.0;
+                      if (nama.isEmpty || jml <= 0) {
+                        setS(
+                          () => submitError =
+                              'Nama biaya dan nominal harus diisi dengan benar!',
+                        );
+                        return;
+                      }
+                      setS(() {
+                        isSaving = true;
+                        submitError = null;
+                      });
+                      try {
+                        final finalKet = [
+                          if (kategori != 'Operasional')
+                            'Kategori: $kategori',
+                          if (ketCtrl.text.trim().isNotEmpty)
+                            ketCtrl.text.trim(),
+                        ].join(' · ');
+
+                        await _exp.add(
+                          ExpenseModel(
+                            id: '',
+                            namaPengeluaran: nama,
+                            jumlah: jml,
+                            keterangan: finalKet.isEmpty ? null : finalKet,
+                            tanggal: WibTime.nowUtc(),
+                          ),
+                        );
+                        if (!dlgCtx.mounted) return;
+                        Navigator.pop(dlgCtx, true);
+                      } catch (e) {
+                        if (!dlgCtx.mounted) return;
+                        setS(() {
+                          isSaving = false;
+                          submitError =
+                              'Gagal mencatat biaya: ${e.toString().replaceFirst('Exception: ', '')}';
+                        });
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Simpan Biaya'),
             ),
           ],
         ),
       ),
+      ),
     );
 
-    if (ok != true) return;
-    final nama = namaCtrl.text.trim();
-    final jml = double.tryParse(jumlahCtrl.text.trim()) ?? 0.0;
-    if (nama.isEmpty || jml <= 0) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nama biaya dan nominal harus diisi dengan benar!'),
-          backgroundColor: AppTheme.error,
-        ),
-      );
-      return;
-    }
-    try {
-      final finalKet = [
-        if (kategori != 'Operasional') 'Kategori: $kategori',
-        if (ketCtrl.text.trim().isNotEmpty) ketCtrl.text.trim(),
-      ].join(' · ');
-
-      await _exp.add(
-        ExpenseModel(
-          id: '',
-          namaPengeluaran: nama,
-          jumlah: jml,
-          keterangan: finalKet.isEmpty ? null : finalKet,
-          tanggal: WibTime.nowUtc(),
-        ),
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+    if (ok == true && mounted) {
+      AppTheme.showSnackBar(context, 
         const SnackBar(
           content: Text('Biaya operasional berhasil dicatat.'),
           backgroundColor: AppTheme.success,
         ),
       );
       _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal mencatat biaya: $e'),
-          backgroundColor: AppTheme.error,
-        ),
-      );
     }
   }
 
@@ -537,7 +593,7 @@ class _ReportScreenState extends State<ReportScreen>
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text('Gagal hapus: $e'),
           backgroundColor: AppTheme.error,
@@ -561,11 +617,13 @@ class _ReportScreenState extends State<ReportScreen>
             color: const Color(0xFF1E293B),
             onPressed: () => Navigator.pop(context),
           ),
-          title: const Text(
-            'Laporan Penjualan & Keuangan',
+          title: Text(
+            _isOwner
+                ? 'Laporan Penjualan & Keuangan'
+                : 'Ringkasan Penjualan Saya',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
               color: Color(0xFF1E293B),
@@ -580,24 +638,26 @@ class _ReportScreenState extends State<ReportScreen>
               tooltip: 'Refresh Data',
             ),
           ],
-          bottom: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.center,
-            labelColor: const Color(0xFF2563EB),
-            unselectedLabelColor: const Color(0xFF64748B),
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-            indicatorColor: const Color(0xFF2563EB),
-            indicatorWeight: 3,
-            tabs: [
-              const Tab(text: 'Ringkasan Laba'),
-              Tab(text: 'Penjualan ($_jumlahTransaksi)'),
-              Tab(text: 'Biaya Usaha (${_expenseList.length})'),
-            ],
-          ),
+          bottom: _isOwner
+              ? TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.center,
+                  labelColor: const Color(0xFF2563EB),
+                  unselectedLabelColor: const Color(0xFF64748B),
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                  indicatorColor: const Color(0xFF2563EB),
+                  indicatorWeight: 3,
+                  tabs: [
+                    const Tab(text: 'Ringkasan Laba'),
+                    Tab(text: 'Penjualan ($_jumlahTransaksi)'),
+                    Tab(text: 'Biaya Usaha (${_expenseList.length})'),
+                  ],
+                )
+              : null,
         ),
         // FAB Catat Biaya HANYA untuk Owner
         floatingActionButton: _isOwner && !_loading
@@ -612,138 +672,288 @@ class _ReportScreenState extends State<ReportScreen>
                 ),
               )
             : null,
-        body: _loading
-            ? const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(color: Color(0xFF2563EB)),
-                    SizedBox(height: 16),
-                    Text(
-                      'Memuat laporan usaha...',
-                      style: TextStyle(color: Color(0xFF64748B)),
-                    ),
-                  ],
-                ),
-              )
-            : Column(
+        body: Column(
+          children: [
+            // ── Sticky Header: Filter Tanggal & Status Role (Statis saat loading) ──
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
                 children: [
-                  // ── Sticky Header: Filter Tanggal & Status Role ───────────
-                  Container(
-                    color: Colors.white,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: Column(
-                      children: [
-                        _buildPeriodButton(),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: _isOwner
-                                      ? const Color(0xFFEFF6FF)
-                                      : const Color(0xFFF0FDF4),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
+                  _buildPeriodButton(),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _isOwner
+                                ? const Color(0xFFEFF6FF)
+                                : const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _isOwner
+                                  ? const Color(0xFF93C5FD)
+                                  : const Color(0xFF86EFAC),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _isOwner
+                                    ? Icons.admin_panel_settings_rounded
+                                    : Icons.person_rounded,
+                                size: 13,
+                                color: _isOwner
+                                    ? const Color(0xFF1D4ED8)
+                                    : const Color(0xFF16A34A),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  _isOwner
+                                      ? 'Akses Owner — Kelola Biaya & Laporan'
+                                      : 'Akses Kasir — Ringkasan Penjualan Pribadi',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
                                     color: _isOwner
-                                        ? const Color(0xFF93C5FD)
-                                        : const Color(0xFF86EFAC),
+                                        ? const Color(0xFF1D4ED8)
+                                        : const Color(0xFF16A34A),
                                   ),
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      _isOwner
-                                          ? Icons.admin_panel_settings_rounded
-                                          : Icons.person_rounded,
-                                      size: 13,
-                                      color: _isOwner
-                                          ? const Color(0xFF1D4ED8)
-                                          : const Color(0xFF16A34A),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        _isOwner
-                                            ? 'Akses Owner — Kelola Biaya & Laporan'
-                                            : 'Akses Kasir — Mode Baca / Lihat Saja',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: _isOwner
-                                              ? const Color(0xFF1D4ED8)
-                                              : const Color(0xFF16A34A),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-
-                  if (_errorMessage != null)
-                    Container(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
                       ),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFCA5A5)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.warning_amber_rounded,
-                            color: Color(0xFFDC2626),
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _errorMessage!,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF991B1B),
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _load,
-                            child: const Text('Coba Lagi'),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                  // ── Tab Views ─────────────────────────────────────────────
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildOverviewTab(),
-                        _buildSalesTab(),
-                        _buildExpensesTab(),
-                      ],
-                    ),
+                    ],
                   ),
                 ],
               ),
+            ),
+
+            if (_errorMessage != null)
+              Container(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: Color(0xFFDC2626),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF991B1B),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _load,
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
+              ),
+
+            // ── Content Area ─────────────────────────────────────────────
+            Expanded(
+              child: _loading
+                  ? _buildLoadingContent()
+                  : _isOwner
+                      ? TabBarView(
+                          controller: _tabController,
+                          children: [
+                            _buildOverviewTab(),
+                            _buildSalesTab(),
+                            _buildExpensesTab(),
+                          ],
+                        )
+                      : _buildCashierSummaryAndSalesView(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingContent() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        Container(
+          height: 144,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFF1F5F9)),
+          ),
+          child: const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: Color(0xFF2563EB)),
+                SizedBox(height: 12),
+                Text(
+                  'Memuat ringkasan data...',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 88,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                height: 88,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Tampilan khusus Kasir: hanya ringkasan penjualan pribadi dan daftar
+  /// transaksi miliknya sendiri (tanpa omzet toko, laba, modal/HPP, atau biaya).
+  Widget _buildCashierSummaryAndSalesView() {
+    final bottomPad = 24.0 + MediaQuery.paddingOf(context).bottom;
+    return RefreshIndicator(
+      onRefresh: _load,
+      color: const Color(0xFF2563EB),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPad),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Total Penjualan Saya',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white70,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _fmt.format(_totalPenjualan),
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Periode: $_periodLabel · Khusus transaksi kasir aktif',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _miniKpiCard(
+                  icon: Icons.receipt_long_rounded,
+                  color: const Color(0xFF2563EB),
+                  bgColor: const Color(0xFFEFF6FF),
+                  title: 'Transaksi Saya',
+                  value: '$_jumlahTransaksi',
+                  subtitle: 'transaksi selesai',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _miniKpiCard(
+                  icon: Icons.inventory_2_outlined,
+                  color: const Color(0xFF10B981),
+                  bgColor: const Color(0xFFECFDF5),
+                  title: 'Item Terjual',
+                  value: '$_totalItemTerjual',
+                  subtitle: 'total unit barang',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _sectionHeader(
+            'Riwayat Transaksi Saya',
+            subtitle: '$_jumlahTransaksi transaksi selesai',
+          ),
+          const SizedBox(height: 10),
+          if (_txList.isEmpty)
+            _emptyState(
+              icon: Icons.receipt_long_outlined,
+              text: 'Belum ada transaksi Anda\npada periode $_periodLabel',
+            )
+          else
+            ..._txList.map(_txItem),
+        ],
       ),
     );
   }

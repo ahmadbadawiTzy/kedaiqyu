@@ -425,3 +425,104 @@ class TransactionModel {
     );
   }
 }
+
+enum AppNotificationType {
+  lowStock,
+  outOfStock,
+  offlinePending,
+  syncFailed,
+  syncSuccess,
+  transactionInfo,
+}
+
+extension AppNotificationTypeX on AppNotificationType {
+  String get wireValue => switch (this) {
+    AppNotificationType.lowStock => 'low_stock',
+    AppNotificationType.outOfStock => 'out_of_stock',
+    AppNotificationType.offlinePending => 'offline_pending',
+    AppNotificationType.syncFailed => 'sync_failed',
+    AppNotificationType.syncSuccess => 'sync_success',
+    AppNotificationType.transactionInfo => 'transaction_info',
+  };
+
+  bool get isOwnerOnly =>
+      this == AppNotificationType.lowStock ||
+      this == AppNotificationType.outOfStock;
+
+  static AppNotificationType fromWire(String? raw) => switch (raw) {
+    'low_stock' => AppNotificationType.lowStock,
+    'out_of_stock' => AppNotificationType.outOfStock,
+    'offline_pending' => AppNotificationType.offlinePending,
+    'sync_failed' => AppNotificationType.syncFailed,
+    'sync_success' => AppNotificationType.syncSuccess,
+    _ => AppNotificationType.transactionInfo,
+  };
+}
+
+class AppNotificationModel {
+  final String id;
+  final String businessId;
+  final String recipientUserId;
+  final String targetRole;
+  final AppNotificationType type;
+  final String title;
+  final String body;
+  final String dedupKey;
+  final bool isRead;
+  final DateTime createdAt;
+  final bool isLocalOffline;
+  final Map<String, dynamic> metadata;
+
+  const AppNotificationModel({
+    required this.id,
+    required this.businessId,
+    required this.recipientUserId,
+    required this.targetRole,
+    required this.type,
+    required this.title,
+    required this.body,
+    required this.dedupKey,
+    required this.isRead,
+    required this.createdAt,
+    this.isLocalOffline = false,
+    this.metadata = const {},
+  });
+
+  AppNotificationModel copyWith({bool? isRead}) {
+    return AppNotificationModel(
+      id: id,
+      businessId: businessId,
+      recipientUserId: recipientUserId,
+      targetRole: targetRole,
+      type: type,
+      title: title,
+      body: body,
+      dedupKey: dedupKey,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt,
+      isLocalOffline: isLocalOffline,
+      metadata: metadata,
+    );
+  }
+
+  factory AppNotificationModel.fromMap(Map<String, dynamic> map) {
+    final rawMeta = map['metadata'];
+    return AppNotificationModel(
+      id: map['id']?.toString() ?? '',
+      businessId: map['business_id']?.toString() ?? '',
+      recipientUserId: map['recipient_user_id']?.toString() ?? '',
+      targetRole: map['target_role']?.toString() ?? 'cashier',
+      type: AppNotificationTypeX.fromWire(map['type']?.toString()),
+      title: map['title']?.toString() ?? '',
+      body: map['body']?.toString() ?? '',
+      dedupKey: map['dedup_key']?.toString() ?? '',
+      isRead: map['is_read'] == true,
+      createdAt: WibTime.parseUtc(map['updated_at'] ?? map['created_at']),
+      isLocalOffline: false,
+      metadata: rawMeta is Map
+          ? Map<String, dynamic>.from(rawMeta)
+          : const {},
+    );
+  }
+}
+

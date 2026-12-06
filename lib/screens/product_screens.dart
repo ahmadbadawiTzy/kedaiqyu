@@ -1,5 +1,6 @@
 import '../config/app_config.dart';
 import '../models/app_models.dart';
+import '../services/auth_service.dart';
 import '../services/inventory_service.dart';
 
 import 'dart:async';
@@ -21,6 +22,7 @@ class ProductScreen extends StatefulWidget {
 class _ProductScreenState extends State<ProductScreen> {
   final ProductService _productService = ProductService();
   final CategoryService _categoryService = CategoryService();
+  final AuthService _authService = AuthService();
   final TextEditingController _searchController = TextEditingController();
   final currencyFormat = NumberFormat.currency(
     locale: 'id_ID',
@@ -32,6 +34,7 @@ class _ProductScreenState extends State<ProductScreen> {
   List<CategoryModel> _categories = [];
   String? _selectedCategoryId;
   bool _isLoading = true;
+  bool _effectiveIsOwner = false;
   String? _loadError;
   int _currentPage = 0;
   static const int _pageSize = 12;
@@ -41,6 +44,7 @@ class _ProductScreenState extends State<ProductScreen> {
   @override
   void initState() {
     super.initState();
+    _effectiveIsOwner = widget.isOwner;
     _fetch();
   }
 
@@ -86,6 +90,7 @@ class _ProductScreenState extends State<ProductScreen> {
     try {
       final shouldLoadCats = refreshCategories || _categories.isEmpty;
       final results = await Future.wait<dynamic>([
+        _authService.getCurrentUserRole(),
         if (shouldLoadCats)
           _categoryService.getCategories()
         else
@@ -95,10 +100,12 @@ class _ProductScreenState extends State<ProductScreen> {
           categoryId: _selectedCategoryId,
         ),
       ]);
-      final cats = results[0] as List<CategoryModel>;
-      final prods = results[1] as List<ProductModel>;
+      final role = results[0] as String?;
+      final cats = results[1] as List<CategoryModel>;
+      final prods = results[2] as List<ProductModel>;
       if (!mounted) return;
       setState(() {
+        _effectiveIsOwner = widget.isOwner && (role == null || role == 'owner');
         _categories = cats;
         _products = prods;
         _isLoading = false;
@@ -120,7 +127,7 @@ class _ProductScreenState extends State<ProductScreen> {
       );
       await _fetch(resetPage: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text(
             inserted > 0 ? 'Berhasil menambahkan $inserted produk sembako.' : 'Semua 100 produk sembako sudah tersedia (tidak ada duplikat).',
@@ -132,7 +139,7 @@ class _ProductScreenState extends State<ProductScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text('Gagal mengisi data produk: $e'),
           backgroundColor: AppTheme.error,
@@ -429,7 +436,7 @@ class _ProductScreenState extends State<ProductScreen> {
                   }
                 } catch (e) {
                   if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
+                    AppTheme.showSnackBar(ctx, 
                       SnackBar(
                         content: Text(
                           e.toString().replaceFirst('Exception: ', ''),
@@ -449,7 +456,7 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   void _showProductDialog({ProductModel? product}) {
-    if (!widget.isOwner) return;
+    if (!_effectiveIsOwner) return;
     final isEditing = product != null;
     final namaCtrl = TextEditingController(text: product?.nama ?? '');
     final hargaJualCtrl = TextEditingController(
@@ -465,25 +472,23 @@ class _ProductScreenState extends State<ProductScreen> {
     String? kategoriId = product?.kategoriId;
     String? currentGambarUrl = product?.gambarUrl;
     bool isUploadingImage = false;
+    bool isSaving = false;
+    String? submitError;
     final formKey = GlobalKey<FormState>();
 
     showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) {
-          double hj = double.tryParse(hargaJualCtrl.text) ?? 0;
-          double hb = double.tryParse(hargaBeliCtrl.text) ?? 0;
-          double profit = hj - hb;
-          double margin = hj <= 0 ? 0 : (profit / hj) * 100;
-          void recalc() {
-            setS(() {
-              hj = double.tryParse(hargaJualCtrl.text) ?? 0;
-              hb = double.tryParse(hargaBeliCtrl.text) ?? 0;
-              profit = hj - hb;
-              margin = hj <= 0 ? 0 : (profit / hj) * 100;
-            });
-          }
-
+      barrierDismissible: false,
+      builder: (ctx) => ManagedDialogControllers(
+        controllers: [
+          namaCtrl,
+          hargaJualCtrl,
+          hargaBeliCtrl,
+          stokCtrl,
+          satuanCtrl,
+        ],
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setS) {
           Future<void> pickImage(ImageSource source) async {
             try {
               final picker = ImagePicker();
@@ -498,17 +503,17 @@ class _ProductScreenState extends State<ProductScreen> {
               final uploadedUrl = await _productService.uploadProductImage(
                 file,
               );
+              if (!ctx.mounted) return;
               setS(() {
                 currentGambarUrl = uploadedUrl;
                 isUploadingImage = false;
               });
             } catch (e) {
+              if (!ctx.mounted) return;
               setS(() => isUploadingImage = false);
-              if (ctx.mounted) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  SnackBar(content: Text('Gagal memilih foto: $e')),
-                );
-              }
+              AppTheme.showSnackBar(ctx, 
+                SnackBar(content: Text('Gagal memilih foto: $e')),
+              );
             }
           }
 
@@ -516,28 +521,31 @@ class _ProductScreenState extends State<ProductScreen> {
             final urlCtrl = TextEditingController(text: currentGambarUrl ?? '');
             final res = await showDialog<String>(
               context: ctx,
-              builder: (c) => AlertDialog(
-                title: const Text('Link URL Foto Produk'),
-                content: TextField(
-                  controller: urlCtrl,
-                  decoration: const InputDecoration(
-                    hintText: 'https://example.com/foto-produk.jpg',
-                    labelText: 'URL Foto',
+              builder: (c) => ManagedDialogControllers(
+                controllers: [urlCtrl],
+                builder: (c) => AlertDialog(
+                  title: const Text('Link URL Foto Produk'),
+                  content: TextField(
+                    controller: urlCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'https://example.com/foto-produk.jpg',
+                      labelText: 'URL Foto',
+                    ),
                   ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(c),
+                      child: const Text('Batal'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(c, urlCtrl.text.trim()),
+                      child: const Text('Gunakan'),
+                    ),
+                  ],
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: const Text('Batal'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(c, urlCtrl.text.trim()),
-                    child: const Text('Gunakan'),
-                  ),
-                ],
               ),
             );
-            if (res != null) {
+            if (res != null && ctx.mounted) {
               setS(() => currentGambarUrl = res.isEmpty ? null : res);
             }
           }
@@ -760,13 +768,13 @@ class _ProductScreenState extends State<ProductScreen> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: hargaBeliCtrl,
+                      enabled: !isSaving,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
                         labelText: 'Harga Modal *',
                         prefixText: 'Rp ',
                         prefixIcon: Icon(Icons.shopping_bag_outlined),
                       ),
-                      onChanged: (_) => recalc(),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
                           return 'Harga modal wajib diisi';
@@ -780,13 +788,13 @@ class _ProductScreenState extends State<ProductScreen> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: hargaJualCtrl,
+                      enabled: !isSaving,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
                         labelText: 'Harga Jual *',
                         prefixText: 'Rp ',
                         prefixIcon: Icon(Icons.sell_outlined),
                       ),
-                      onChanged: (_) => recalc(),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
                           return 'Harga jual wajib diisi';
@@ -804,6 +812,7 @@ class _ProductScreenState extends State<ProductScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: stokCtrl,
+                            enabled: !isSaving,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
                               labelText: 'Stok *',
@@ -828,6 +837,7 @@ class _ProductScreenState extends State<ProductScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: satuanCtrl,
+                            enabled: !isSaving,
                             decoration: const InputDecoration(
                               labelText: 'Satuan',
                               hintText: 'pcs/kg/liter',
@@ -837,149 +847,195 @@ class _ProductScreenState extends State<ProductScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: profit >= 0
-                            ? AppTheme.softBlue
-                            : AppTheme.error.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Estimasi Keuntungan per Unit',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
+                    ListenableBuilder(
+                      listenable: Listenable.merge([
+                        hargaJualCtrl,
+                        hargaBeliCtrl,
+                      ]),
+                      builder: (context, _) {
+                        final hj = double.tryParse(hargaJualCtrl.text) ?? 0;
+                        final hb = double.tryParse(hargaBeliCtrl.text) ?? 0;
+                        final profit = hj - hb;
+                        final margin = hj <= 0 ? 0.0 : (profit / hj) * 100;
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: profit >= 0
+                                ? AppTheme.softBlue
+                                : AppTheme.error.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Modal: ${currencyFormat.format(hb)}  •  Jual: ${currencyFormat.format(hj)}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          Text(
-                            'Keuntungan: ${currencyFormat.format(profit)}  •  Margin: ${margin.toStringAsFixed(2)}%',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: profit >= 0
-                                  ? AppTheme.success
-                                  : AppTheme.error,
-                            ),
-                          ),
-                          if (hj < hb && hj > 0)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 4),
-                              child: Text(
-                                'Peringatan: harga jual lebih rendah dari modal.',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Estimasi Keuntungan per Unit',
                                 style: TextStyle(
-                                  color: AppTheme.error,
-                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Modal: ${currencyFormat.format(hb)}  •  Jual: ${currencyFormat.format(hj)}',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              Text(
+                                'Keuntungan: ${currencyFormat.format(profit)}  •  Margin: ${margin.toStringAsFixed(2)}%',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: profit >= 0
+                                      ? AppTheme.success
+                                      : AppTheme.error,
+                                ),
+                              ),
+                              if (hj < hb && hj > 0)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'Peringatan: harga jual lebih rendah dari modal.',
+                                    style: TextStyle(
+                                      color: AppTheme.error,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
+                    if (submitError != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Text(
+                          submitError!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF991B1B),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
+                onPressed: isSaving ? null : () => Navigator.pop(ctx),
                 child: const Text('Batal'),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(100, 42),
                 ),
-                onPressed: () async {
-                  if (!formKey.currentState!.validate()) return;
-                  final hjv = double.parse(hargaJualCtrl.text);
-                  final hbv = double.parse(hargaBeliCtrl.text);
-                  if (hjv < hbv) {
-                    final cont = await showDialog<bool>(
-                      context: ctx,
-                      builder: (c) => AlertDialog(
-                        title: const Text('Peringatan'),
-                        content: const Text(
-                          'Harga jual lebih rendah dari modal. Tetap simpan?',
+                onPressed: isSaving || isUploadingImage
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        final hjv = double.parse(hargaJualCtrl.text);
+                        final hbv = double.parse(hargaBeliCtrl.text);
+                        if (hjv < hbv) {
+                          final cont = await showDialog<bool>(
+                            context: ctx,
+                            builder: (c) => AlertDialog(
+                              title: const Text('Peringatan'),
+                              content: const Text(
+                                'Harga jual lebih rendah dari modal. Tetap simpan?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(c, false),
+                                  child: const Text('Batal'),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () => Navigator.pop(c, true),
+                                  child: const Text('Simpan'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (cont != true) return;
+                          if (!ctx.mounted) return;
+                        }
+                        setS(() {
+                          isSaving = true;
+                          submitError = null;
+                        });
+                        try {
+                          final model = ProductModel(
+                            id: product?.id ?? '',
+                            nama: namaCtrl.text.trim(),
+                            kategoriId: kategoriId,
+                            hargaJual: hjv,
+                            hargaBeli: hbv,
+                            stok: int.parse(stokCtrl.text),
+                            satuan: satuanCtrl.text.trim().isEmpty
+                                ? null
+                                : satuanCtrl.text.trim(),
+                            gambarUrl: currentGambarUrl,
+                          );
+                          if (isEditing) {
+                            await _productService.updateProduct(model);
+                          } else {
+                            await _productService.addProduct(model);
+                          }
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          if (!mounted) return;
+                          AppTheme.showSnackBar(context, 
+                            SnackBar(
+                              content: Text(
+                                isEditing
+                                    ? 'Produk berhasil diperbarui.'
+                                    : 'Produk berhasil ditambahkan.',
+                              ),
+                              backgroundColor: AppTheme.success,
+                            ),
+                          );
+                          _fetch();
+                        } catch (e) {
+                          if (!ctx.mounted) return;
+                          setS(() {
+                            isSaving = false;
+                            submitError = e.toString().replaceFirst(
+                              'Exception: ',
+                              '',
+                            );
+                          });
+                        }
+                      },
+                child: isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
                         ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(c, false),
-                            child: const Text('Batal'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => Navigator.pop(c, true),
-                            child: const Text('Simpan'),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (cont != true) return;
-                    if (!ctx.mounted) return;
-                  }
-                  if (!ctx.mounted) return;
-                  Navigator.pop(ctx);
-                  try {
-                    final model = ProductModel(
-                      id: product?.id ?? '',
-                      nama: namaCtrl.text.trim(),
-                      kategoriId: kategoriId,
-                      hargaJual: hjv,
-                      hargaBeli: hbv,
-                      stok: int.parse(stokCtrl.text),
-                      satuan: satuanCtrl.text.trim().isEmpty
-                          ? null
-                          : satuanCtrl.text.trim(),
-                      gambarUrl: currentGambarUrl,
-                    );
-                    if (isEditing) {
-                      await _productService.updateProduct(model);
-                    } else {
-                      await _productService.addProduct(model);
-                    }
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isEditing
-                              ? 'Produk berhasil diperbarui.'
-                              : 'Produk berhasil ditambahkan.',
-                        ),
-                        backgroundColor: AppTheme.success,
-                      ),
-                    );
-                    _fetch();
-                  } catch (e) {
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          e.toString().replaceFirst('Exception: ', ''),
-                        ),
-                        backgroundColor: AppTheme.error,
-                      ),
-                    );
-                  }
-                },
-                child: Text(isEditing ? 'Simpan' : 'Tambah'),
+                      )
+                    : Text(isEditing ? 'Simpan' : 'Tambah'),
               ),
             ],
           );
         },
       ),
+      ),
     );
   }
 
   void _confirmDelete(ProductModel product) {
-    if (!widget.isOwner) return;
+    if (!_effectiveIsOwner) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1000,7 +1056,7 @@ class _ProductScreenState extends State<ProductScreen> {
               try {
                 await _productService.deleteProduct(product.id);
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
+                AppTheme.showSnackBar(context, 
                   const SnackBar(
                     content: Text('Produk berhasil dihapus.'),
                     backgroundColor: AppTheme.success,
@@ -1009,7 +1065,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 _fetch();
               } catch (e) {
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
+                AppTheme.showSnackBar(context, 
                   SnackBar(
                     content: Text(e.toString().replaceFirst('Exception: ', '')),
                     backgroundColor: AppTheme.error,
@@ -1161,7 +1217,7 @@ class _ProductScreenState extends State<ProductScreen> {
               icon: const Icon(Icons.refresh_rounded, size: 22),
               color: const Color(0xFF1E293B),
             ),
-            if (widget.isOwner)
+            if (_effectiveIsOwner)
               PopupMenuButton<String>(
                 icon: const Icon(
                   Icons.more_vert_rounded,
@@ -1192,7 +1248,7 @@ class _ProductScreenState extends State<ProductScreen> {
               ),
           ],
         ),
-        bottomNavigationBar: widget.isOwner
+        bottomNavigationBar: _effectiveIsOwner
             ? SafeArea(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -1307,7 +1363,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                 _selectedCategoryId != null ||
                                 _searchController.text.trim().isNotEmpty;
                             if (!hasFilter) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              AppTheme.showSnackBar(context, 
                                 const SnackBar(
                                   content: Text(
                                     'Pilih kategori di bawah untuk memfilter produk.',
@@ -1422,7 +1478,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                     color: Color(0xFF64748B),
                                   ),
                                 ),
-                                if (widget.isOwner) ...[
+                                if (_effectiveIsOwner) ...[
                                   const SizedBox(height: 16),
                                   ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
@@ -1472,7 +1528,7 @@ class _ProductScreenState extends State<ProductScreen> {
                               final categoryName = p.kategoriNama ?? 'Sembako';
 
                               return InkWell(
-                                onTap: widget.isOwner
+                                onTap: _effectiveIsOwner
                                     ? () => _showProductDialog(product: p)
                                     : null,
                                 borderRadius: BorderRadius.circular(18),
@@ -1566,7 +1622,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                           ),
                                         ),
                                       ),
-                                      if (widget.isOwner)
+                                      if (_effectiveIsOwner)
                                         PopupMenuButton<String>(
                                           padding: EdgeInsets.zero,
                                           constraints: const BoxConstraints(
@@ -1644,7 +1700,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     ),
                     child: SafeArea(
                       top: false,
-                      bottom: !widget.isOwner,
+                      bottom: !_effectiveIsOwner,
                       child: Row(
                         children: [
                           OutlinedButton.icon(
@@ -1784,12 +1840,14 @@ class StockScreen extends StatefulWidget {
 class _StockScreenState extends State<StockScreen> {
   final _service = ProductService();
   final _catService = CategoryService();
+  final _authService = AuthService();
   final TextEditingController _searchCtrl = TextEditingController();
 
   List<ProductModel> _products = [];
   List<CategoryModel> _categories = [];
   String? _selectedCategoryId;
   bool _loading = true;
+  bool _isOwner = false;
 
   @override
   void initState() {
@@ -1806,13 +1864,16 @@ class _StockScreenState extends State<StockScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final results = await Future.wait([
+      _authService.getCurrentUserRole(),
       _service.getProducts(),
       _catService.getCategories(),
     ]);
     if (!mounted) return;
+    final role = results[0] as String?;
     setState(() {
-      _products = results[0] as List<ProductModel>;
-      _categories = results[1] as List<CategoryModel>;
+      _isOwner = role == null || role == 'owner';
+      _products = results[1] as List<ProductModel>;
+      _categories = results[2] as List<CategoryModel>;
       _loading = false;
     });
   }
@@ -1833,19 +1894,45 @@ class _StockScreenState extends State<StockScreen> {
   }
 
   Future<void> _adjust(ProductModel p) async {
+    if (!_isOwner) return;
     final qtyCtrl = TextEditingController();
     String jenis = 'masuk';
     final ketCtrl = TextEditingController();
+    bool isSaving = false;
+    String? submitError;
+
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
+      barrierDismissible: false,
+      builder: (ctx) => ManagedDialogControllers(
+        controllers: [qtyCtrl, ketCtrl],
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setS) => AlertDialog(
           title: Text('Penyesuaian Stok: ${p.nama}'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Stok saat ini: ${p.stok} ${p.satuan ?? ''}'),
+                if (submitError != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFCA5A5)),
+                    ),
+                    child: Text(
+                      submitError!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF991B1B),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: jenis,
@@ -1873,18 +1960,22 @@ class _StockScreenState extends State<StockScreen> {
                       ),
                     ),
                   ],
-                  onChanged: (v) => setS(() => jenis = v ?? 'masuk'),
+                  onChanged: isSaving
+                      ? null
+                      : (v) => setS(() => jenis = v ?? 'masuk'),
                   decoration: const InputDecoration(labelText: 'Jenis'),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: qtyCtrl,
+                  enabled: !isSaving,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Jumlah'),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: ketCtrl,
+                  enabled: !isSaving,
                   decoration: const InputDecoration(labelText: 'Keterangan'),
                 ),
               ],
@@ -1892,56 +1983,75 @@ class _StockScreenState extends State<StockScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
+              onPressed: isSaving ? null : () => Navigator.pop(ctx, false),
               child: const Text('Batal'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(minimumSize: const Size(90, 40)),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Simpan'),
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      final qty = int.tryParse(qtyCtrl.text) ?? 0;
+                      if (qty == 0) {
+                        setS(
+                          () => submitError = 'Jumlah harus lebih dari 0.',
+                        );
+                        return;
+                      }
+                      int delta = qty;
+                      if (jenis == 'keluar') delta = -qty.abs();
+                      if (jenis == 'masuk') delta = qty.abs();
+                      setS(() {
+                        isSaving = true;
+                        submitError = null;
+                      });
+                      try {
+                        await _service.adjustStock(
+                          productId: p.id,
+                          delta: delta,
+                          jenis: jenis,
+                          keterangan: ketCtrl.text.trim().isEmpty
+                              ? null
+                              : ketCtrl.text.trim(),
+                        );
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx, true);
+                      } catch (e) {
+                        if (!ctx.mounted) return;
+                        setS(() {
+                          isSaving = false;
+                          submitError = e.toString().replaceFirst(
+                            'Exception: ',
+                            '',
+                          );
+                        });
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Simpan'),
             ),
           ],
         ),
       ),
+      ),
     );
-    if (ok != true) return;
-    final qty = int.tryParse(qtyCtrl.text) ?? 0;
-    if (qty == 0) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Jumlah harus lebih dari 0.'),
-          backgroundColor: AppTheme.error,
-        ),
-      );
-      return;
-    }
-    int delta = qty;
-    if (jenis == 'keluar') delta = -qty.abs();
-    if (jenis == 'masuk') delta = qty.abs();
-    try {
-      await _service.adjustStock(
-        productId: p.id,
-        delta: delta,
-        jenis: jenis,
-        keterangan: ketCtrl.text.trim().isEmpty ? null : ketCtrl.text.trim(),
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+
+    if (ok == true && mounted) {
+      AppTheme.showSnackBar(context, 
         const SnackBar(
           content: Text('Stok berhasil diperbarui.'),
           backgroundColor: AppTheme.success,
         ),
       );
       _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: AppTheme.error,
-        ),
-      );
     }
   }
 
@@ -2199,32 +2309,35 @@ class _StockScreenState extends State<StockScreen> {
                                         ],
                                       ],
                                     ),
-                                    trailing: ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF2563EB,
-                                        ),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        minimumSize: const Size(0, 36),
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                        elevation: 0,
-                                      ),
-                                      onPressed: () => _adjust(p),
-                                      child: const Text(
-                                        'Sesuaikan',
-                                        style: TextStyle(fontSize: 12),
-                                      ),
-                                    ),
+                                    trailing: _isOwner
+                                        ? ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(
+                                                0xFF2563EB,
+                                              ),
+                                              foregroundColor: Colors.white,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 6,
+                                                  ),
+                                              minimumSize: const Size(0, 36),
+                                              tapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              elevation: 0,
+                                            ),
+                                            onPressed: () => _adjust(p),
+                                            child: const Text(
+                                              'Sesuaikan',
+                                              style: TextStyle(fontSize: 12),
+                                            ),
+                                          )
+                                        : null,
                                   ),
                                 );
                               },

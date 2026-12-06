@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/app_config.dart';
 import '../services/offline_and_expense_service.dart';
 import '../widgets/app_logo.dart';
 
@@ -53,7 +54,7 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
           }
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppTheme.showSnackBar(context, 
           SnackBar(
             content: Text(
               cacheCleared ? 'Akun KedaiQyu sudah dihapus.' : 'Akun sudah dihapus. Cache perangkat belum dapat dibersihkan.',

@@ -1032,7 +1032,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
       if (!_isOwner && role == 'owner') {
         await _authService.signOut();
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppTheme.showSnackBar(context, 
           const SnackBar(
             content: Text(
               'Akun ini adalah akun Owner. Silakan masuk melalui halaman Login Owner.',
@@ -1046,7 +1046,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
       if (_isOwner && role != 'owner') {
         await _authService.signOut();
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppTheme.showSnackBar(context, 
           const SnackBar(
             content: Text(
               'Akun ini bukan akun Owner. Silakan masuk melalui halaman Login Kasir atau gunakan akun Owner.',
@@ -1058,7 +1058,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text(
             role == 'owner'
@@ -1102,7 +1102,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
           msg.contains('timed out')) {
         errorText = 'Gagal terhubung ke server. Periksa koneksi internet Anda.';
       }
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(content: Text(errorText), backgroundColor: AppTheme.error),
       );
     } catch (e) {
@@ -1121,7 +1121,7 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
           lower.contains('network')) {
         errorText = 'Gagal terhubung ke server. Periksa koneksi internet Anda.';
       }
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(content: Text(errorText), backgroundColor: AppTheme.error),
       );
     } finally {
@@ -1417,12 +1417,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
           'Terlalu banyak permintaan. Coba lagi beberapa saat.',
         _ => 'Pendaftaran gagal: ${e.message}',
       };
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(content: Text(message), backgroundColor: AppTheme.error),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text(
             'Pendaftaran gagal: ${e.toString().replaceFirst('Exception: ', '')}',

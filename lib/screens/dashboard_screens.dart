@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import '../widgets/app_logo.dart';
 import '../config/app_config.dart';
 import '../models/app_models.dart';
+import '../screens/notifications_screen.dart';
 import '../screens/product_screens.dart';
 import '../screens/report_screens.dart';
 import '../screens/settings_screens.dart';
 import '../screens/transaction_screens.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 import '../services/offline_and_expense_service.dart';
 import '../services/transaction_service.dart';
 
@@ -109,6 +113,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   }
 
   Future<void> _refresh() async {
+    if (!mounted || _authService.currentUser == null) return;
     setState(() {
       _businessFuture = _authService.getCurrentBusinessData();
     });
@@ -116,6 +121,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   }
 
   Future<void> _loadStats() async {
+    unawaited(NotificationService().refreshUnreadCount());
     try {
       final nowUtc = WibTime.nowUtc();
       final startToday = WibTime.startOfDayUtc(nowUtc);
@@ -273,27 +279,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
             ],
           ),
-          actions: [
-            Container(
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: IconButton(
-                icon: const Icon(Icons.notifications_none_rounded, size: 22),
-                color: const Color(0xFF1E293B),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Tidak ada notifikasi baru saat ini.'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+          actions: const [_NotificationBellButton(isOwner: true)],
         ),
         body: FutureBuilder<Map<String, dynamic>>(
           future: _businessFuture,
@@ -914,9 +900,10 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
   }
 
   Future<void> _refresh() async {
+    if (!mounted || _authService.currentUser == null) return;
     final synced = await _txService.syncPendingTransactions();
     if (synced > 0 && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text(
             '$synced transaksi offline berhasil disinkronkan ke server!',
@@ -925,7 +912,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
         ),
       );
     }
-    if (!mounted) return;
+    if (!mounted || _authService.currentUser == null) return;
     setState(() {
       _businessFuture = _authService.getCurrentBusinessData();
     });
@@ -933,6 +920,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
   }
 
   Future<void> _loadStats() async {
+    unawaited(NotificationService().refreshUnreadCount());
     try {
       final stats = await _txService.getTodayStats();
       if (!mounted) return;
@@ -1024,27 +1012,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
               ),
             ],
           ),
-          actions: [
-            Container(
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: IconButton(
-                icon: const Icon(Icons.notifications_none_rounded, size: 22),
-                color: const Color(0xFF1E293B),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Tidak ada notifikasi baru saat ini.'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+          actions: const [_NotificationBellButton(isOwner: false)],
         ),
         body: FutureBuilder<Map<String, dynamic>>(
           future: _businessFuture,
@@ -1375,7 +1343,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Laporan Penjualan',
+                                    'Ringkasan Penjualan Saya',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,
@@ -1384,7 +1352,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
                                   ),
                                   SizedBox(height: 2),
                                   Text(
-                                    'Pantau omset harian & pilih rentang tanggal custom',
+                                    'Pantau transaksi & penjualan pribadi Anda',
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: Color(0xFF64748B),
@@ -1467,7 +1435,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
                                           MainAxisAlignment.center,
                                       children: [
                                         const Text(
-                                          'Total Transaksi',
+                                          'Transaksi Saya',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -1504,7 +1472,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
                               ),
                             ),
 
-                            // Total Penjualan
+                            // Total Penjualan Pribadi
                             Expanded(
                               child: Row(
                                 children: [
@@ -1530,7 +1498,7 @@ class _CashierDashboardScreenState extends State<CashierDashboardScreen> {
                                           MainAxisAlignment.center,
                                       children: [
                                         const Text(
-                                          'Total Penjualan',
+                                          'Penjualan Saya',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -1676,3 +1644,77 @@ class _StatsErrorBanner extends StatelessWidget {
     );
   }
 }
+
+class _NotificationBellButton extends StatelessWidget {
+  final bool isOwner;
+  const _NotificationBellButton({required this.isOwner});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: NotificationService.unreadCountNotifier,
+      builder: (context, unreadCount, _) {
+        return Container(
+          margin: const EdgeInsets.only(right: 16),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.notifications_none_rounded, size: 22),
+                color: const Color(0xFF1E293B),
+                tooltip: 'Notifikasi',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => NotificationsScreen(isOwner: isOwner),
+                    ),
+                  ).then((_) {
+                    NotificationService().refreshUnreadCount();
+                  });
+                },
+              ),
+              if (unreadCount > 0)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.error,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white, width: 1.2),
+                      ),
+                      child: Text(
+                        unreadCount > 99 ? '99+' : '$unreadCount',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+

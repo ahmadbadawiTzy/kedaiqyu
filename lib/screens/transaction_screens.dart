@@ -96,22 +96,26 @@ class _CashierScreenState extends State<CashierScreen> {
 
   void _addToCart(ProductModel p) {
     if (p.stok <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(
+        context,
         const SnackBar(
           content: Text('Stok produk habis!'),
           backgroundColor: AppTheme.error,
           behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
         ),
       );
       return;
     }
     final cur = _cart[p.id] ?? 0;
     if (cur >= p.stok) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(
+        context,
         SnackBar(
           content: Text('Maksimal stok tersedia ${p.stok}'),
           backgroundColor: AppTheme.warning,
           behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
         ),
       );
       return;
@@ -1138,7 +1142,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text('Gagal mengambil bukti foto: $e'),
           backgroundColor: AppTheme.error,
@@ -1148,8 +1152,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _processPayment() async {
+    if (_isLoading) return;
     if (!_isValid) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text(
             _selectedMethod == 'Tunai'
@@ -1172,7 +1177,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       );
       if (!mounted) return;
       if (tx.status == 'pending_sync') {
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppTheme.showSnackBar(context, 
           const SnackBar(
             content: Text(
               'Mode Offline: Transaksi tersimpan secara lokal dan akan otomatis di-sync saat ada internet.',
@@ -1188,7 +1193,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(
           content: Text(
             'Transaksi gagal: ${e.toString().replaceFirst('Exception: ', '')}',
@@ -1345,24 +1350,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    TextField(
-                      controller: _bayarCtrl,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      decoration: InputDecoration(
-                        prefixText: 'Rp ',
-                        hintText: '0',
-                        errorText: _bayarCtrl.text.isEmpty
-                            ? 'Nominal pembayaran wajib diisi dengan angka'
-                            : null,
-                        helperText: 'Hanya bisa memasukkan angka nominal uang',
-                        helperStyle: const TextStyle(color: AppTheme.secondary),
-                      ),
-                      onChanged: (_) => setState(() {}),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _bayarCtrl,
+                      builder: (context, value, _) {
+                        return TextField(
+                          controller: _bayarCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          decoration: InputDecoration(
+                            prefixText: 'Rp ',
+                            hintText: '0',
+                            errorText: value.text.isEmpty
+                                ? 'Nominal pembayaran wajib diisi dengan angka'
+                                : null,
+                            helperText:
+                                'Hanya bisa memasukkan angka nominal uang',
+                            helperStyle: const TextStyle(
+                              color: AppTheme.secondary,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -1382,47 +1396,55 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   ? 'Uang Pas'
                                   : currencyFormat.format(amt),
                             ),
-                            onPressed: () => setState(
-                              () => _bayarCtrl.text = amt.toString(),
-                            ),
+                            onPressed: () {
+                              _bayarCtrl.text = amt.toString();
+                              _bayarCtrl.selection = TextSelection.collapsed(
+                                offset: _bayarCtrl.text.length,
+                              );
+                            },
                           ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _bayarAmount >= widget.total
-                            ? AppTheme.softBlue
-                            : AppTheme.error.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Kembalian',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _bayarCtrl,
+                      builder: (context, _, _) {
+                        return Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: _bayarAmount >= widget.total
+                                ? AppTheme.softBlue
+                                : AppTheme.error.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(14),
                           ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              _bayarAmount < widget.total
-                                  ? 'Kurang ${currencyFormat.format(widget.total - _bayarAmount)}'
-                                  : currencyFormat.format(_kembalian),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.end,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: _bayarAmount < widget.total
-                                    ? AppTheme.error
-                                    : AppTheme.primary,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Kembalian',
+                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  _bayarAmount < widget.total
+                                      ? 'Kurang ${currencyFormat.format(widget.total - _bayarAmount)}'
+                                      : currencyFormat.format(_kembalian),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.end,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: _bayarAmount < widget.total
+                                        ? AppTheme.error
+                                        : AppTheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ] else ...[
                     // QRIS Display & Payment Proof Photo Upload (Item 11)
@@ -1842,7 +1864,7 @@ class ReceiptScreen extends StatelessWidget {
             onPressed: () {
               Clipboard.setData(ClipboardData(text: receiptText));
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
+              AppTheme.showSnackBar(context, 
                 const SnackBar(
                   content: Text(
                     'Nota berhasil disalin ke clipboard! Siap dikirim ke WA / cetak.',
@@ -1859,7 +1881,7 @@ class ReceiptScreen extends StatelessWidget {
             onPressed: () {
               Clipboard.setData(ClipboardData(text: receiptText));
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
+              AppTheme.showSnackBar(context, 
                 const SnackBar(
                   content: Text(
                     'Cetak langsung belum terhubung ke printer. '
@@ -2271,7 +2293,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     }
     if (!mounted) return;
     if (errorText != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppTheme.showSnackBar(context, 
         SnackBar(content: Text('Gagal memuat detail: $errorText')),
       );
       return;

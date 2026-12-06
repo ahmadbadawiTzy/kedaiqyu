@@ -12,6 +12,8 @@ import 'screens/report_screens.dart';
 import 'screens/settings_screens.dart';
 import 'screens/transaction_screens.dart';
 import 'services/auth_service.dart';
+import 'services/inventory_service.dart';
+import 'services/notification_service.dart';
 import 'services/offline_and_expense_service.dart';
 import 'services/transaction_service.dart';
 
@@ -61,6 +63,8 @@ class _KedaiQyuAppState extends State<KedaiQyuApp> {
   Future<void> _handleSignedIn() async {
     // Cegah cache tenant sebelumnya terbaca oleh akun baru.
     AuthService.clearSessionCache();
+    CategoryService.clearSessionCache();
+    NotificationService.clearSessionCache();
     try {
       await _offlineCache.clearSessionCache();
     } catch (_) {}
@@ -89,6 +93,8 @@ class _KedaiQyuAppState extends State<KedaiQyuApp> {
 
   Future<void> _handleSignedOut() async {
     AuthService.clearSessionCache();
+    CategoryService.clearSessionCache();
+    NotificationService.clearSessionCache();
     TransactionService.stopAutoSyncWatcher();
     try {
       await _offlineCache.clearSessionCache();

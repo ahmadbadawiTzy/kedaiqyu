@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 
 import 'dart:async';
 
+import 'notification_service.dart';
 import 'offline_and_expense_service.dart';
 import 'sync_retry_policy.dart';
 
@@ -180,7 +181,7 @@ class TransactionService {
             totalVal;
         final kembalianVal = (tx['kembalian'] as num?)?.toDouble() ?? 0.0;
 
-        await createTransaction(
+        final syncedTx = await createTransaction(
           items: items,
           total: totalVal,
           bayar: bayarVal,
@@ -193,6 +194,14 @@ class TransactionService {
         );
 
         await _offlineCache.removePendingTransactionById(localId);
+        if (txBizId != null && txBizId.isNotEmpty) {
+          await NotificationService().recordSyncSuccess(
+            businessId: txBizId,
+            clientTxId: localId,
+            total: totalVal,
+            nomorTransaksi: syncedTx.nomorTransaksi,
+          );
+        }
         synced++;
       } catch (e) {
         if (isNetworkError(e)) {
@@ -232,6 +241,7 @@ class TransactionService {
     if (synced > 0) {
       syncEvents.value++;
     }
+    unawaited(NotificationService().refreshUnreadCount());
     return synced;
   }
 
@@ -423,6 +433,7 @@ class TransactionService {
           .toList(),
     );
     startAutoSyncWatcher();
+    unawaited(NotificationService().refreshUnreadCount());
 
     return offlineTx;
   }

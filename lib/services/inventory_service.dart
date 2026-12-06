@@ -14,6 +14,17 @@ class CategoryService {
   final _auth = AuthService();
   final _cache = OfflineCacheService();
 
+  static const Duration _memoryCacheTtl = Duration(minutes: 2);
+  static String? _cachedBusinessId;
+  static List<CategoryModel>? _cachedCategories;
+  static DateTime? _cacheExpiry;
+
+  static void clearSessionCache() {
+    _cachedBusinessId = null;
+    _cachedCategories = null;
+    _cacheExpiry = null;
+  }
+
   static const List<String> defaultSembakoCategories = [
     'Minyak',
     'Beras',
@@ -26,9 +37,21 @@ class CategoryService {
     'Kebutuhan Rumah Tangga',
   ];
 
-  Future<List<CategoryModel>> getCategories({bool autoSeed = true}) async {
+  Future<List<CategoryModel>> getCategories({
+    bool autoSeed = true,
+    bool forceRefresh = false,
+  }) async {
     final bid = await _auth.getCurrentBusinessId();
     if (bid == null) return [];
+
+    if (!forceRefresh &&
+        _cachedBusinessId == bid &&
+        _cachedCategories != null &&
+        _cacheExpiry != null &&
+        DateTime.now().isBefore(_cacheExpiry!)) {
+      return List<CategoryModel>.from(_cachedCategories!);
+    }
+
     try {
       final res = await _supabase
           .from('categories')
@@ -45,6 +68,10 @@ class CategoryService {
       if (list.isEmpty && autoSeed) {
         return await seedDefaultCategories();
       }
+
+      _cachedBusinessId = bid;
+      _cachedCategories = List<CategoryModel>.from(list);
+      _cacheExpiry = DateTime.now().add(_memoryCacheTtl);
 
       // ✅ Simpan ke cache lokal untuk offline
       await _cache.cacheCategories(
@@ -76,6 +103,7 @@ class CategoryService {
           .insert(rows)
           .select()
           .order('nama');
+      clearSessionCache();
       return (res as List)
           .map(
             (e) => CategoryModel.fromMap(Map<String, dynamic>.from(e as Map)),
@@ -111,6 +139,7 @@ class CategoryService {
           .insert({'business_id': bid, 'nama': name})
           .select()
           .single();
+      clearSessionCache();
       return CategoryModel.fromMap(Map<String, dynamic>.from(res as Map));
     } on PostgrestException catch (e) {
       throw Exception(e.message);
@@ -125,6 +154,7 @@ class CategoryService {
           .from('categories')
           .update({'nama': nama.trim()})
           .eq('id', id);
+      clearSessionCache();
     } on PostgrestException catch (e) {
       throw Exception(e.message);
     } catch (e) {
@@ -134,6 +164,7 @@ class CategoryService {
 
   Future<void> delete(String id) async {
     await _supabase.from('categories').delete().eq('id', id);
+    clearSessionCache();
   }
 }
 
