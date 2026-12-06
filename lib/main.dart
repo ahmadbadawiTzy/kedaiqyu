@@ -13,14 +13,17 @@ import 'screens/settings_screens.dart';
 import 'screens/transaction_screens.dart';
 import 'services/auth_service.dart';
 import 'services/offline_and_expense_service.dart';
+import 'services/transaction_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await initializeDateFormatting('id_ID', null);
-  await SupabaseConfig.initialize();
+  await Future.wait([
+    initializeDateFormatting('id_ID', null),
+    SupabaseConfig.initialize(),
+  ]);
 
   runApp(const KedaiQyuApp());
 }
@@ -57,6 +60,7 @@ class _KedaiQyuAppState extends State<KedaiQyuApp> {
 
   Future<void> _handleSignedIn() async {
     // Cegah cache tenant sebelumnya terbaca oleh akun baru.
+    AuthService.clearSessionCache();
     try {
       await _offlineCache.clearSessionCache();
     } catch (_) {}
@@ -84,6 +88,8 @@ class _KedaiQyuAppState extends State<KedaiQyuApp> {
   }
 
   Future<void> _handleSignedOut() async {
+    AuthService.clearSessionCache();
+    TransactionService.stopAutoSyncWatcher();
     try {
       await _offlineCache.clearSessionCache();
       await _offlineCache.setActiveBusiness(null);

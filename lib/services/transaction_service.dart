@@ -56,12 +56,17 @@ class TransactionService {
     _autoSyncTimer ??= Timer.periodic(const Duration(seconds: 15), (_) async {
       final pending = await _getPendingTransactionsForCurrentUser();
       if (pending.isEmpty) {
-        _autoSyncTimer?.cancel();
-        _autoSyncTimer = null;
+        stopAutoSyncWatcher();
         return;
       }
       await syncPendingTransactions();
     });
+  }
+
+  /// Hentikan timer background auto-sync (misal saat logout).
+  static void stopAutoSyncWatcher() {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = null;
   }
 
   Future<List<Map<String, dynamic>>>
@@ -241,9 +246,18 @@ class TransactionService {
     bool allowOfflineFallback = true,
     String? overrideBusinessId,
   }) async {
-    final businessId =
-        overrideBusinessId ?? await _authService.getCurrentBusinessId();
-    final profile = await _authService.getCurrentUserProfile();
+    String? businessId = overrideBusinessId;
+    Map<String, dynamic>? profile;
+    if (businessId == null) {
+      final meta = await Future.wait<dynamic>([
+        _authService.getCurrentBusinessId(),
+        _authService.getCurrentUserProfile(),
+      ]);
+      businessId = meta[0] as String?;
+      profile = meta[1] as Map<String, dynamic>?;
+    } else {
+      profile = await _authService.getCurrentUserProfile();
+    }
     final user = _supabase.auth.currentUser;
     final cashierName = profile?['nama']?.toString() ?? 'Kasir';
     if (businessId == null || businessId.isEmpty) {
@@ -566,6 +580,78 @@ class TransactionService {
     return details
         .map((row) => TransactionItem.fromMap({...row, 'keuntungan': 0}))
         .toList();
+  }
+
+  /// Muat detail item untuk banyak transaksi tanpa N+1 query berurutan.
+  /// Owner: panggil `owner_transaction_details` paralel terbatas (6 serentak)
+  /// tanpa query ulang tabel `transactions` maupun `role`.
+  /// Kasir / fallback DB lama: satu query batch `.inFilter` per 100 ID.
+  Future<Map<String, List<TransactionItem>>> getTransactionItemsBatch(
+    List<String> txIds, {
+    String? businessId,
+  }) async {
+    final ids = txIds.where((id) => id.isNotEmpty).toSet().toList();
+    if (ids.isEmpty) return {};
+
+    final result = <String, List<TransactionItem>>{};
+    final role = await _authService.getCurrentUserRole(businessId: businessId);
+
+    if (role == 'owner') {
+      var missingRpc = false;
+      const concurrency = 6;
+      for (var i = 0; i < ids.length; i += concurrency) {
+        final end = (i + concurrency < ids.length)
+            ? i + concurrency
+            : ids.length;
+        final chunk = ids.sublist(i, end);
+        await Future.wait(
+          chunk.map((txId) async {
+            if (missingRpc) return;
+            try {
+              final details = await _supabase.rpc(
+                'owner_transaction_details',
+                params: {'p_transaction_id': txId},
+              );
+              result[txId] = (details as List)
+                  .map(
+                    (row) => TransactionItem.fromMap(
+                      Map<String, dynamic>.from(row as Map),
+                    ),
+                  )
+                  .toList();
+            } on PostgrestException catch (e) {
+              if (_isMissingRpcOrColumnError(e)) {
+                missingRpc = true;
+              }
+            } catch (_) {}
+          }),
+        );
+        if (missingRpc) break;
+      }
+      if (!missingRpc) return result;
+    }
+
+    const batchSize = 100;
+    for (var i = 0; i < ids.length; i += batchSize) {
+      final end = (i + batchSize < ids.length) ? i + batchSize : ids.length;
+      final chunk = ids.sublist(i, end);
+      try {
+        final details = await _supabase
+            .from('transaction_details')
+            .select(
+              'id,transaction_id,product_id,nama_produk,harga,jumlah,subtotal',
+            )
+            .inFilter('transaction_id', chunk);
+        for (final row in details) {
+          final item = TransactionItem.fromMap({...row, 'keuntungan': 0});
+          final txId = item.transactionId;
+          if (txId != null && txId.isNotEmpty) {
+            (result[txId] ??= <TransactionItem>[]).add(item);
+          }
+        }
+      } catch (_) {}
+    }
+    return result;
   }
 
   Future<Map<String, dynamic>> getTodayStats({String? businessId}) async {

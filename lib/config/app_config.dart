@@ -58,69 +58,62 @@ class AppTheme {
   static const Color warning = Color(0xFFF59E0B);
   static const Color error = Color(0xFFEF4444);
 
-  static ThemeData get lightTheme {
-    return ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: background,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primary,
-        brightness: Brightness.light,
-        surface: white,
-        primary: primary,
+  static final ThemeData lightTheme = ThemeData(
+    useMaterial3: true,
+    scaffoldBackgroundColor: background,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: primary,
+      brightness: Brightness.light,
+      surface: white,
+      primary: primary,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: white,
+      foregroundColor: darkNavy,
+      elevation: 0,
+      centerTitle: true,
+      titleTextStyle: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+        color: darkNavy,
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: white,
-        foregroundColor: darkNavy,
+    ),
+    cardTheme: CardThemeData(
+      color: white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFFF1F5F9),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(24),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(24),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(24),
+        borderSide: const BorderSide(color: primary, width: 1.5),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: primary,
+        foregroundColor: white,
+        minimumSize: const Size(double.infinity, 50),
         elevation: 0,
-        centerTitle: true,
-        titleTextStyle: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: darkNavy,
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
-      cardTheme: CardThemeData(
-        color: white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFFF1F5F9),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: const BorderSide(color: primary, width: 1.5),
-        ),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: white,
-          minimumSize: const Size(double.infinity, 50),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -140,6 +133,124 @@ class AppBackground extends StatelessWidget {
     this.showBottomBlobs = true,
   });
 
+  static const Widget _topBlobs = RepaintBoundary(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        // Soft pastel blue circle di kiri atas
+        Positioned(
+          top: -60,
+          left: -55,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 230,
+              height: 230,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x7ADBEAFE),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Soft pastel cream circle di kanan atas
+        Positioned(
+          top: 30,
+          right: -45,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 150,
+              height: 150,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x8CFEF3C7),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Aksen lembut lavender di kanan atas-tengah
+        Positioned(
+          top: 135,
+          right: -28,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 76,
+              height: 76,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x73EDE9FE),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  static const Widget _bottomBlobs = RepaintBoundary(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        // Soft pastel lavender / cream circle di kiri bawah
+        Positioned(
+          bottom: -65,
+          left: -45,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 190,
+              height: 190,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x73EDE9FE),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Sedikit aksen soft peach / orange lembut di kiri bawah-tengah
+        Positioned(
+          bottom: 70,
+          left: -26,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 72,
+              height: 72,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x80FFEDD5),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Soft pastel blue circle di kanan bawah
+        Positioned(
+          bottom: -60,
+          right: -35,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: 200,
+              height: 200,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x73DBEAFE),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
@@ -156,100 +267,8 @@ class AppBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (showTopBlobs) ...[
-            // Soft pastel blue circle di kiri atas
-            Positioned(
-              top: -60,
-              left: -55,
-              child: IgnorePointer(
-                child: Container(
-                  width: 230,
-                  height: 230,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDBEAFE).withValues(alpha: 0.48),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-            // Soft pastel cream circle di kanan atas
-            Positioned(
-              top: 30,
-              right: -45,
-              child: IgnorePointer(
-                child: Container(
-                  width: 150,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7).withValues(alpha: 0.55),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-            // Aksen lembut lavender di kanan atas-tengah
-            Positioned(
-              top: 135,
-              right: -28,
-              child: IgnorePointer(
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDE9FE).withValues(alpha: 0.45),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (showBottomBlobs) ...[
-            // Soft pastel lavender / cream circle di kiri bawah
-            Positioned(
-              bottom: -65,
-              left: -45,
-              child: IgnorePointer(
-                child: Container(
-                  width: 190,
-                  height: 190,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEDE9FE).withValues(alpha: 0.45),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-            // Sedikit aksen soft peach / orange lembut di kiri bawah-tengah
-            Positioned(
-              bottom: 70,
-              left: -26,
-              child: IgnorePointer(
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFEDD5).withValues(alpha: 0.5),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-            // Soft pastel blue circle di kanan bawah
-            Positioned(
-              bottom: -60,
-              right: -35,
-              child: IgnorePointer(
-                child: Container(
-                  width: 200,
-                  height: 200,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDBEAFE).withValues(alpha: 0.45),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          if (showTopBlobs) _topBlobs,
+          if (showBottomBlobs) _bottomBlobs,
           child,
         ],
       ),

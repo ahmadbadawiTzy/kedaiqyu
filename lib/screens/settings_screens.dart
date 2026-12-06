@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 class SettingsScreen extends StatefulWidget {
   final bool isOwner;
@@ -57,6 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? 'Password wajib diisi.'
                     : null,
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 obscureText: true,
                 decoration: const InputDecoration(labelText: 'Password baru'),
@@ -65,6 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? 'Password minimal 6 karakter.'
                     : null,
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 obscureText: true,
                 decoration: const InputDecoration(
@@ -84,6 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: const Text('Batal'),
           ),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () {
               if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
             },
@@ -129,73 +133,123 @@ class _SettingsScreenState extends State<SettingsScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           title: const Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               AppLogo(size: 28),
               SizedBox(width: 8),
-              Text('Profil & Pengaturan'),
+              Flexible(
+                child: Text(
+                  'Profil & Pengaturan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Informasi Akun',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+            : SafeArea(
+                top: false,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Informasi Akun',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
-                          _row('Nama', _data?['nama_user'] ?? '-'),
-                          _row('Email', _data?['email'] ?? '-'),
-                          _row(
-                            'Peran',
-                            (_data?['role'] == 'owner') ? 'Owner' : 'Cashier',
-                          ),
-                          _row('Usaha', _data?['nama_usaha'] ?? '-'),
-                        ],
+                            const SizedBox(height: 12),
+                            _row('Nama', _data?['nama_user'] ?? '-'),
+                            _row('Email', _data?['email'] ?? '-'),
+                            _row(
+                              'Peran',
+                              (_data?['role'] == 'owner') ? 'Owner' : 'Cashier',
+                            ),
+                            _row('Usaha', _data?['nama_usaha'] ?? '-'),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    tileColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    leading: const Icon(
-                      Icons.lock_outline,
-                      color: AppTheme.primary,
-                    ),
-                    title: const Text('Ubah Password'),
-                    onTap: _changePassword,
-                  ),
-                  const SizedBox(height: 8),
-                  if (widget.isOwner) ...[
+                    const SizedBox(height: 12),
                     ListTile(
                       tileColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                       leading: const Icon(
-                        Icons.people_alt_outlined,
+                        Icons.lock_outline,
                         color: AppTheme.primary,
                       ),
-                      title: const Text('Kelola Akun Kasir'),
-                      subtitle: const Text('Tambah atau hapus akses kasir'),
-                      onTap: () => Navigator.push(
-                        context,
+                      title: const Text('Ubah Password'),
+                      onTap: _changePassword,
+                    ),
+                    const SizedBox(height: 8),
+                    if (widget.isOwner) ...[
+                      ListTile(
+                        tileColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        leading: const Icon(
+                          Icons.people_alt_outlined,
+                          color: AppTheme.primary,
+                        ),
+                        title: const Text('Kelola Akun Kasir'),
+                        subtitle: const Text('Tambah atau hapus akses kasir'),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const CashierManagementScreen(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ListTile(
+                        tileColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        leading: const Icon(
+                          Icons.info_outline,
+                          color: AppTheme.secondary,
+                        ),
+                        title: const Text('Informasi Usaha'),
+                        subtitle: Text(_data?['nama_usaha'] ?? '-'),
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Pengubahan nama usaha dapat ditambahkan melalui pengaturan lanjutan.',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    ListTile(
+                      tileColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      leading: const Icon(
+                        Icons.person_remove_outlined,
+                        color: AppTheme.error,
+                      ),
+                      title: const Text('Hapus Akun'),
+                      subtitle: const Text('Akun dan data pribadi'),
+                      onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => const CashierManagementScreen(),
+                          builder: (_) => const AccountDeletionScreen(),
                         ),
                       ),
                     ),
@@ -205,52 +259,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      leading: const Icon(
-                        Icons.info_outline,
-                        color: AppTheme.secondary,
+                      leading: const Icon(Icons.logout, color: AppTheme.error),
+                      title: const Text(
+                        'Logout',
+                        style: TextStyle(color: AppTheme.error),
                       ),
-                      title: const Text('Informasi Usaha'),
-                      subtitle: Text(_data?['nama_usaha'] ?? '-'),
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Pengubahan nama usaha dapat ditambahkan melalui pengaturan lanjutan.',
-                            ),
-                          ),
-                        );
-                      },
+                      onTap: _logout,
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  ListTile(
-                    tileColor: Colors.white,
-                    leading: const Icon(
-                      Icons.person_remove_outlined,
-                      color: AppTheme.error,
-                    ),
-                    title: const Text('Hapus Akun'),
-                    subtitle: const Text('Akun dan data pribadi'),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const AccountDeletionScreen(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ListTile(
-                    tileColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    leading: const Icon(Icons.logout, color: AppTheme.error),
-                    title: const Text(
-                      'Logout',
-                      style: TextStyle(color: AppTheme.error),
-                    ),
-                    onTap: _logout,
-                  ),
-                ],
+                ),
               ),
       ),
     );
@@ -262,6 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(l, style: const TextStyle(color: AppTheme.secondary)),
+        const SizedBox(width: 12),
         Flexible(
           child: Text(
             v,
@@ -286,7 +304,9 @@ class CashierManagementScreen extends StatefulWidget {
 
 class _CashierManagementScreenState extends State<CashierManagementScreen> {
   final _memberService = MemberService();
+  final _authService = AuthService();
   bool _loading = true;
+  String? _storeName;
   List<Map<String, dynamic>> _members = [];
   List<Map<String, dynamic>> _invitations = [];
 
@@ -303,10 +323,19 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
         _memberService.getMembers(),
         _memberService.getCashierInvitations(),
       ]);
+      String? storeName = _storeName;
+      try {
+        final biz = await _authService.getCurrentBusinessData();
+        final rawName = biz['nama_usaha']?.toString().trim();
+        if (rawName != null && rawName.isNotEmpty) {
+          storeName = rawName;
+        }
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _members = results[0];
         _invitations = results[1];
+        _storeName = storeName;
       });
     } catch (_) {
       if (mounted) _showInvitationError('Daftar undangan belum bisa dimuat.');
@@ -327,35 +356,10 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
   Future<void> _showInvitationCode(String username, String code) async {
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Kode undangan $username'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SelectableText(code, style: Theme.of(ctx).textTheme.headlineSmall),
-            const SizedBox(height: 12),
-            const Text(
-              'Berlaku 24 jam dan bisa dipakai sekali setelah kasir login.',
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Tutup'),
-          ),
-          FilledButton.icon(
-            icon: const Icon(Icons.copy),
-            label: const Text('Salin kode'),
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: code));
-              if (!ctx.mounted) return;
-              ScaffoldMessenger.of(ctx)
-                  .showSnackBar(const SnackBar(content: Text('Kode disalin.')));
-            },
-          ),
-        ],
+      builder: (ctx) => CashierInvitationDialog(
+        username: username,
+        code: code,
+        storeName: _storeName,
       ),
     );
   }
@@ -402,6 +406,7 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
   }
 
   Future<void> _createCashier() async {
+    final formKey = GlobalKey<FormState>();
     var nama = '';
     var username = '';
     var password = '';
@@ -410,40 +415,60 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Buat Akun Kasir Baru'),
         content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Kasir perlu login lalu memasukkan kode undangan untuk bergabung.',
-                style: TextStyle(fontSize: 13, color: AppTheme.secondary),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                onChanged: (value) => nama = value,
-                decoration: const InputDecoration(
-                  labelText: 'Nama kasir',
-                  prefixIcon: Icon(Icons.badge_outlined),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Kasir perlu login lalu memasukkan kode undangan untuk bergabung.',
+                  style: TextStyle(fontSize: 13, color: AppTheme.secondary),
                 ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                onChanged: (value) => username = value,
-                decoration: const InputDecoration(
-                  labelText: 'Username kasir',
-                  hintText: 'contoh: kasir1',
-                  prefixIcon: Icon(Icons.person_outline),
+                const SizedBox(height: 12),
+                TextFormField(
+                  onChanged: (value) => nama = value,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama kasir',
+                    prefixIcon: Icon(Icons.badge_outlined),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                onChanged: (value) => password = value,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password kasir (minimal 6 karakter)',
-                  prefixIcon: Icon(Icons.lock_outline),
+                const SizedBox(height: 10),
+                TextFormField(
+                  onChanged: (value) => username = value,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Username kasir',
+                    hintText: 'contoh: kasir.budi',
+                    helperText:
+                        '3–40 huruf/angka/titik/_/- tanpa spasi atau @',
+                    helperMaxLines: 2,
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  validator: (value) {
+                    final clean = (value ?? '').trim().toLowerCase();
+                    if (!RegExp(r'^[a-z0-9._-]{3,40}$').hasMatch(clean)) {
+                      return 'Gunakan 3–40 huruf/angka/titik/_/- tanpa spasi atau @.';
+                    }
+                    return null;
+                  },
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                TextFormField(
+                  onChanged: (value) => password = value,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Password kasir (minimal 6 karakter)',
+                    prefixIcon: Icon(Icons.lock_outline),
+                  ),
+                  validator: (value) {
+                    if ((value ?? '').length < 6) {
+                      return 'Password kasir minimal 6 karakter.';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -452,7 +477,12 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(ctx, true);
+              }
+            },
             child: const Text('Buat Akun'),
           ),
         ],
@@ -490,7 +520,10 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.error,
+              minimumSize: const Size(0, 44),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus'),
           ),
@@ -542,7 +575,12 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    88 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
                     Container(
                       padding: const EdgeInsets.all(14),
@@ -615,12 +653,16 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
                             ),
                             title: Text(
                               title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             subtitle: Text(
                               '${isOwner ? 'Owner' : 'Kasir'}\n${subtitleParts.join('\n')}',
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             isThreeLine: true,
                             trailing: isOwner
@@ -642,6 +684,7 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
                         'Undangan Kasir',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
+                      const SizedBox(height: 8),
                       ..._invitations.map((invitation) {
                         final status = invitation['status'];
                         final username = invitation['username'] as String;
@@ -651,11 +694,18 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
                           _ => 'Menunggu kasir',
                         };
                         return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
                             title: Text(
                               (invitation['nama'] as String?) ?? username,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            subtitle: Text('$username · $statusText'),
+                            subtitle: Text(
+                              '$username · $statusText',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             trailing: PopupMenuButton<String>(
                               tooltip: 'Kelola undangan',
                               onSelected: (action) =>
@@ -676,11 +726,128 @@ class _CashierManagementScreenState extends State<CashierManagementScreen> {
                         );
                       }),
                     ],
-                    const SizedBox(height: 80),
                   ],
                 ),
               ),
       ),
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+
+String buildCashierInvitationMessage({
+  required String username,
+  required String code,
+  String? storeName,
+}) {
+  final store = storeName?.trim();
+  final storeLine = (store != null && store.isNotEmpty)
+      ? 'Anda diundang sebagai kasir untuk toko "$store" di KedaiQyu.'
+      : 'Anda diundang sebagai kasir di aplikasi KedaiQyu.';
+  return '$storeLine\n\n'
+      'Username: $username\n'
+      'Kode Undangan: $code\n\n'
+      'Silakan login ke aplikasi KedaiQyu sebagai Kasir lalu masukkan kode undangan di atas. '
+      'Kode berlaku 24 jam (1x pakai).';
+}
+
+class CashierInvitationDialog extends StatelessWidget {
+  final String username;
+  final String code;
+  final String? storeName;
+  final Future<ShareResult> Function(String text)? onShare;
+
+  const CashierInvitationDialog({
+    super.key,
+    required this.username,
+    required this.code,
+    this.storeName,
+    this.onShare,
+  });
+
+  Future<void> _copyCode(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Kode undangan disalin.'),
+        backgroundColor: AppTheme.success,
+      ),
+    );
+  }
+
+  Future<void> _shareInvitation(BuildContext context) async {
+    final message = buildCashierInvitationMessage(
+      username: username,
+      code: code,
+      storeName: storeName,
+    );
+    try {
+      final result = onShare != null
+          ? await onShare!(message)
+          : await SharePlus.instance.share(
+              ShareParams(text: message, subject: 'Undangan Kasir KedaiQyu'),
+            );
+      if (result.status == ShareResultStatus.unavailable) {
+        if (!context.mounted) return;
+        await _fallbackCopyMessage(context, message);
+      }
+    } catch (_) {
+      if (!context.mounted) return;
+      await _fallbackCopyMessage(context, message);
+    }
+  }
+
+  Future<void> _fallbackCopyMessage(
+    BuildContext context,
+    String message,
+  ) async {
+    await Clipboard.setData(ClipboardData(text: message));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Share tidak tersedia. Pesan undangan disalin.'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text(
+        'Kode undangan $username',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectableText(code, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 12),
+          const Text(
+            'Berlaku 24 jam dan bisa dipakai sekali setelah kasir login.',
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Tutup'),
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.copy, size: 18),
+          label: const Text('Salin Kode'),
+          onPressed: () => _copyCode(context),
+        ),
+        FilledButton.icon(
+          icon: const Icon(Icons.share_outlined, size: 18),
+          label: const Text('Bagikan Undangan'),
+          onPressed: () => _shareInvitation(context),
+        ),
+      ],
     );
   }
 }

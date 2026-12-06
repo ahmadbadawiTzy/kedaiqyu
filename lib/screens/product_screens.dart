@@ -2,7 +2,9 @@ import '../config/app_config.dart';
 import '../models/app_models.dart';
 import '../services/inventory_service.dart';
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -33,6 +35,8 @@ class _ProductScreenState extends State<ProductScreen> {
   String? _loadError;
   int _currentPage = 0;
   static const int _pageSize = 12;
+  Timer? _searchDebounce;
+  final Map<String, Uint8List> _base64Cache = {};
 
   @override
   void initState() {
@@ -40,18 +44,59 @@ class _ProductScreenState extends State<ProductScreen> {
     _fetch();
   }
 
-  Future<void> _fetch({bool resetPage = false}) async {
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    _base64Cache.clear();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) _fetch(resetPage: true, refreshCategories: false);
+    });
+  }
+
+  Uint8List? _decodeBase64Cached(String source) {
+    final cached = _base64Cache[source];
+    if (cached != null) return cached;
+    try {
+      final bytes = base64Decode(source.split(',').last);
+      if (_base64Cache.length >= 50) {
+        _base64Cache.remove(_base64Cache.keys.first);
+      }
+      _base64Cache[source] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _fetch({
+    bool resetPage = false,
+    bool refreshCategories = true,
+  }) async {
     setState(() {
       _isLoading = true;
       _loadError = null;
       if (resetPage) _currentPage = 0;
     });
     try {
-      final cats = await _categoryService.getCategories();
-      final prods = await _productService.getProducts(
-        search: _searchController.text,
-        categoryId: _selectedCategoryId,
-      );
+      final shouldLoadCats = refreshCategories || _categories.isEmpty;
+      final results = await Future.wait<dynamic>([
+        if (shouldLoadCats)
+          _categoryService.getCategories()
+        else
+          Future.value(_categories),
+        _productService.getProducts(
+          search: _searchController.text,
+          categoryId: _selectedCategoryId,
+        ),
+      ]);
+      final cats = results[0] as List<CategoryModel>;
+      final prods = results[1] as List<ProductModel>;
       if (!mounted) return;
       setState(() {
         _categories = cats;
@@ -113,49 +158,57 @@ class _ProductScreenState extends State<ProductScreen> {
               .where((c) => c.nama.toLowerCase().contains(q))
               .toList();
 
-          return Container(
-            height: MediaQuery.of(bCtx).size.height * 0.72,
+          return Padding(
             padding: EdgeInsets.only(
-              bottom: MediaQuery.of(bCtx).viewInsets.bottom + 16,
-              left: 20,
-              right: 20,
-              top: 16,
+              bottom: MediaQuery.viewInsetsOf(bCtx).bottom,
             ),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Pilih Kategori Produk',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1E293B),
+            child: Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(bCtx).height * 0.82,
+              ),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCBD5E1),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(bCtx),
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Pilih Kategori Produk',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1E293B),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => Navigator.pop(bCtx),
+                          ),
+                        ],
+                      ),
                 const SizedBox(height: 12),
                 Container(
                   decoration: BoxDecoration(
@@ -258,7 +311,10 @@ class _ProductScreenState extends State<ProductScreen> {
                 ),
               ],
             ),
-          );
+          ),
+        ),
+      ),
+    );
         },
       ),
     );
@@ -289,9 +345,13 @@ class _ProductScreenState extends State<ProductScreen> {
             children: [
               Icon(Icons.category_outlined, color: AppTheme.primary),
               SizedBox(width: 8),
-              Text(
-                'Tambah Kategori Baru',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  'Tambah Kategori Baru',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
@@ -483,6 +543,10 @@ class _ProductScreenState extends State<ProductScreen> {
           }
 
           return AlertDialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
@@ -679,6 +743,8 @@ class _ProductScreenState extends State<ProductScreen> {
                                     : _categories
                                           .firstWhere((c) => c.id == kategoriId)
                                           .nama),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: kategoriId != null
@@ -733,6 +799,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     ),
                     const SizedBox(height: 12),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: TextFormField(
@@ -741,6 +808,10 @@ class _ProductScreenState extends State<ProductScreen> {
                             decoration: const InputDecoration(
                               labelText: 'Stok *',
                               prefixIcon: Icon(Icons.numbers_rounded),
+                              prefixIconConstraints: BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
                             ),
                             validator: (v) {
                               if (v == null || v.trim().isEmpty) {
@@ -954,23 +1025,25 @@ class _ProductScreenState extends State<ProductScreen> {
   }
 
   Widget _buildImageFromUrlOrBase64(String source, double size) {
+    final decodePx = (size * 2.5).round().clamp(64, 320);
     if (source.startsWith('data:image')) {
-      try {
-        final b64 = source.split(',').last;
-        final bytes = base64Decode(b64);
+      final bytes = _decodeBase64Cached(source);
+      if (bytes != null) {
         return Image.memory(
           bytes,
           width: size,
           height: size,
+          cacheWidth: decodePx,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => const Icon(Icons.broken_image_rounded),
         );
-      } catch (_) {}
+      }
     } else if (source.startsWith('http')) {
       return Image.network(
         source,
         width: size,
         height: size,
+        cacheWidth: decodePx,
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => const Icon(Icons.broken_image_rounded),
       );
@@ -981,20 +1054,20 @@ class _ProductScreenState extends State<ProductScreen> {
   Widget _buildProductThumb(ProductModel p) {
     if (p.gambarUrl != null && p.gambarUrl!.isNotEmpty) {
       if (p.gambarUrl!.startsWith('data:image')) {
-        try {
-          final b64 = p.gambarUrl!.split(',').last;
-          final bytes = base64Decode(b64);
+        final bytes = _decodeBase64Cached(p.gambarUrl!);
+        if (bytes != null) {
           return ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: Image.memory(
               bytes,
               width: 56,
               height: 56,
+              cacheWidth: 168,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _buildFallbackThumb(p.nama),
             ),
           );
-        } catch (_) {}
+        }
       } else if (p.gambarUrl!.startsWith('http')) {
         return ClipRRect(
           borderRadius: BorderRadius.circular(14),
@@ -1002,6 +1075,7 @@ class _ProductScreenState extends State<ProductScreen> {
             p.gambarUrl!,
             width: 56,
             height: 56,
+            cacheWidth: 168,
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => _buildFallbackThumb(p.nama),
           ),
@@ -1174,13 +1248,14 @@ class _ProductScreenState extends State<ProductScreen> {
                     children: [
                       Expanded(
                         child: Container(
-                          height: 46,
+                          constraints: const BoxConstraints(minHeight: 46),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(24),
                           ),
                           child: TextField(
                             controller: _searchController,
+                            textAlignVertical: TextAlignVertical.center,
                             decoration: InputDecoration(
                               hintText: 'Cari produk...',
                               hintStyle: const TextStyle(
@@ -1197,7 +1272,10 @@ class _ProductScreenState extends State<ProductScreen> {
                                       icon: const Icon(Icons.clear, size: 18),
                                       onPressed: () {
                                         _searchController.clear();
-                                        _fetch(resetPage: true);
+                                        _fetch(
+                                          resetPage: true,
+                                          refreshCategories: false,
+                                        );
                                       },
                                     )
                                   : null,
@@ -1208,7 +1286,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                 vertical: 12,
                               ),
                             ),
-                            onChanged: (_) => _fetch(resetPage: true),
+                            onChanged: _onSearchChanged,
                           ),
                         ),
                       ),
@@ -1242,7 +1320,7 @@ class _ProductScreenState extends State<ProductScreen> {
                               _selectedCategoryId = null;
                               _searchController.clear();
                             });
-                            _fetch(resetPage: true);
+                            _fetch(resetPage: true, refreshCategories: false);
                           },
                         ),
                       ),
@@ -1251,18 +1329,17 @@ class _ProductScreenState extends State<ProductScreen> {
                 ),
 
                 // Horizontal Category Chips
-                SizedBox(
-                  height: 38,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
                     children: [
                       _buildCategoryPill(
                         label: 'Semua',
                         isSelected: _selectedCategoryId == null,
                         onTap: () {
                           setState(() => _selectedCategoryId = null);
-                          _fetch(resetPage: true);
+                          _fetch(resetPage: true, refreshCategories: false);
                         },
                       ),
                       ..._categories.map((c) {
@@ -1271,7 +1348,7 @@ class _ProductScreenState extends State<ProductScreen> {
                           isSelected: _selectedCategoryId == c.id,
                           onTap: () {
                             setState(() => _selectedCategoryId = c.id);
-                            _fetch(resetPage: true);
+                            _fetch(resetPage: true, refreshCategories: false);
                           },
                         );
                       }),
@@ -1314,58 +1391,69 @@ class _ProductScreenState extends State<ProductScreen> {
                         )
                       : (_loadError == null && _products.isEmpty)
                       ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Text('📦', style: TextStyle(fontSize: 44)),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Belum ada produk.',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1E293B),
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text(
+                                  '📦',
+                                  style: TextStyle(fontSize: 44),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              const Text(
-                                'Sentuh tombol di bawah untuk menambah produk baru.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF64748B),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Belum ada produk.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
                                 ),
-                              ),
-                              if (widget.isOwner) ...[
-                                const SizedBox(height: 16),
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2563EB),
-                                    minimumSize: const Size(160, 42),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(20),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Sentuh tombol di bawah untuk menambah produk baru.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                                if (widget.isOwner) ...[
+                                  const SizedBox(height: 16),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF2563EB),
+                                      minimumSize: const Size(160, 42),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
                                     ),
+                                    onPressed: () => _showProductDialog(),
+                                    icon: const Icon(Icons.add, size: 18),
+                                    label: const Text('Tambah Sekarang'),
                                   ),
-                                  onPressed: () => _showProductDialog(),
-                                  icon: const Icon(Icons.add, size: 18),
-                                  label: const Text('Tambah Sekarang'),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(200, 42),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(20),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(200, 42),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
                                     ),
+                                    onPressed: _seed100Products,
+                                    icon: const Icon(
+                                      Icons.playlist_add_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Isi 100 Produk Sembako'),
                                   ),
-                                  onPressed: _seed100Products,
-                                  icon: const Icon(
-                                    Icons.playlist_add_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Isi 100 Produk Sembako'),
-                                ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         )
                       : RefreshIndicator(
@@ -1417,6 +1505,8 @@ class _ProductScreenState extends State<ProductScreen> {
                                           children: [
                                             Text(
                                               p.nama,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w700,
@@ -1426,6 +1516,8 @@ class _ProductScreenState extends State<ProductScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               categoryName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 color: Color(0xFF64748B),
@@ -1437,6 +1529,8 @@ class _ProductScreenState extends State<ProductScreen> {
                                               currencyFormat.format(
                                                 p.hargaJual,
                                               ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                 fontSize: 14.5,
                                                 fontWeight: FontWeight.w800,
@@ -1446,6 +1540,7 @@ class _ProductScreenState extends State<ProductScreen> {
                                           ],
                                         ),
                                       ),
+                                      const SizedBox(width: 8),
                                       // Green Pill Badge: Stok: XX
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -1473,6 +1568,11 @@ class _ProductScreenState extends State<ProductScreen> {
                                       ),
                                       if (widget.isOwner)
                                         PopupMenuButton<String>(
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 32,
+                                            minHeight: 36,
+                                          ),
                                           icon: const Icon(
                                             Icons.more_vert_rounded,
                                             color: Color(0xFF94A3B8),
@@ -1533,7 +1633,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 if (_products.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
+                      horizontal: 12,
                       vertical: 8,
                     ),
                     decoration: const BoxDecoration(
@@ -1542,76 +1642,95 @@ class _ProductScreenState extends State<ProductScreen> {
                         top: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.chevron_left_rounded,
-                            size: 18,
-                          ),
-                          label: const Text(
-                            'Sebelumnya',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          onPressed: safePage > 0
-                              ? () =>
-                                    setState(() => _currentPage = safePage - 1)
-                              : null,
-                        ),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Halaman ${safePage + 1} dari $totalPages',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF1E293B),
+                    child: SafeArea(
+                      top: false,
+                      bottom: !widget.isOwner,
+                      child: Row(
+                        children: [
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
                               ),
                             ),
-                            Text(
-                              '(${_products.length} produk)',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Color(0xFF64748B),
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Sebelumnya',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            onPressed: safePage > 0
+                                ? () => setState(
+                                    () => _currentPage = safePage - 1,
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Hal ${safePage + 1} / $totalPages',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1E293B),
+                                  ),
+                                ),
+                                Text(
+                                  '(${_products.length} produk)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
                               ),
                             ),
-                          ],
-                        ),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                            label: const Text(
+                              'Berikutnya',
+                              style: TextStyle(fontSize: 12),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
+                            icon: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
                             ),
+                            onPressed: safePage < totalPages - 1
+                                ? () => setState(
+                                    () => _currentPage = safePage + 1,
+                                  )
+                                : null,
                           ),
-                          label: const Text(
-                            'Berikutnya',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          icon: const Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                          ),
-                          onPressed: safePage < totalPages - 1
-                              ? () =>
-                                    setState(() => _currentPage = safePage + 1)
-                              : null,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -1722,40 +1841,54 @@ class _StockScreenState extends State<StockScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           title: Text('Penyesuaian Stok: ${p.nama}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Stok saat ini: ${p.stok} ${p.satuan ?? ''}'),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: jenis,
-                items: const [
-                  DropdownMenuItem(
-                    value: 'masuk',
-                    child: Text('Barang Masuk (+)'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'keluar',
-                    child: Text('Barang Keluar (-)'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'penyesuaian',
-                    child: Text('Penyesuaian (set delta +/-)'),
-                  ),
-                ],
-                onChanged: (v) => setS(() => jenis = v ?? 'masuk'),
-                decoration: const InputDecoration(labelText: 'Jenis'),
-              ),
-              TextField(
-                controller: qtyCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Jumlah'),
-              ),
-              TextField(
-                controller: ketCtrl,
-                decoration: const InputDecoration(labelText: 'Keterangan'),
-              ),
-            ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Stok saat ini: ${p.stok} ${p.satuan ?? ''}'),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: jenis,
+                  isExpanded: true,
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'masuk',
+                      child: Text(
+                        'Barang Masuk (+)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'keluar',
+                      child: Text(
+                        'Barang Keluar (-)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'penyesuaian',
+                      child: Text(
+                        'Penyesuaian (set delta +/-)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) => setS(() => jenis = v ?? 'masuk'),
+                  decoration: const InputDecoration(labelText: 'Jenis'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: qtyCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Jumlah'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ketCtrl,
+                  decoration: const InputDecoration(labelText: 'Keterangan'),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -1846,6 +1979,7 @@ class _StockScreenState extends State<StockScreen> {
                       ),
                       child: TextField(
                         controller: _searchCtrl,
+                        textAlignVertical: TextAlignVertical.center,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           hintText: 'Cari nama produk / barcode stok...',
@@ -1872,11 +2006,10 @@ class _StockScreenState extends State<StockScreen> {
                   ),
 
                   // Category Filter Chips
-                  SizedBox(
-                    height: 38,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
@@ -1932,19 +2065,29 @@ class _StockScreenState extends State<StockScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Menampilkan ${list.length} produk',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            'Menampilkan ${list.length} produk',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                        Text(
-                          'Total produk: ${_products.length}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF94A3B8),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'Total produk: ${_products.length}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF94A3B8),
+                            ),
                           ),
                         ),
                       ],
@@ -1954,17 +2097,17 @@ class _StockScreenState extends State<StockScreen> {
                   // List
                   Expanded(
                     child: list.isEmpty
-                        ? Center(
+                        ? const Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.inventory_2_outlined,
                                   size: 48,
                                   color: Color(0xFF94A3B8),
                                 ),
-                                const SizedBox(height: 8),
-                                const Text(
+                                SizedBox(height: 8),
+                                Text(
                                   'Produk tidak ditemukan.',
                                   style: TextStyle(
                                     color: Color(0xFF64748B),
@@ -1977,7 +2120,12 @@ class _StockScreenState extends State<StockScreen> {
                         : RefreshIndicator(
                             onRefresh: _load,
                             child: ListView.separated(
-                              padding: const EdgeInsets.all(16),
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                16 + MediaQuery.paddingOf(context).bottom,
+                              ),
                               itemCount: list.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(height: 8),
@@ -1985,11 +2133,16 @@ class _StockScreenState extends State<StockScreen> {
                                 final p = list[i];
                                 final low = p.stok <= 5;
                                 return Card(
+                                  margin: EdgeInsets.zero,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                   elevation: 0.5,
                                   child: ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 6,
+                                    ),
                                     leading: CircleAvatar(
                                       backgroundColor: low
                                           ? const Color(0xFFFEF3C7)
@@ -2004,30 +2157,35 @@ class _StockScreenState extends State<StockScreen> {
                                     ),
                                     title: Text(
                                       p.nama,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
                                       ),
                                     ),
-                                    subtitle: Text(
-                                      'Stok: ${p.stok} ${p.satuan ?? ''} ${p.kategoriNama != null ? '• ${p.kategoriNama}' : ''}',
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    trailing: Wrap(
-                                      spacing: 6,
+                                    subtitle: Column(
                                       crossAxisAlignment:
-                                          WrapCrossAlignment.center,
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        if (low)
+                                        Text(
+                                          'Stok: ${p.stok} ${p.satuan ?? ''} ${p.kategoriNama != null ? '• ${p.kategoriNama}' : ''}',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                        if (low) ...[
+                                          const SizedBox(height: 4),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 8,
-                                              vertical: 4,
+                                              vertical: 2,
                                             ),
                                             decoration: BoxDecoration(
                                               color: const Color(0xFFFEF3C7),
                                               borderRadius:
-                                                  BorderRadius.circular(12),
+                                                  BorderRadius.circular(10),
                                             ),
                                             child: const Text(
                                               'Menipis',
@@ -2038,30 +2196,34 @@ class _StockScreenState extends State<StockScreen> {
                                               ),
                                             ),
                                           ),
-                                        ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(
-                                              0xFF2563EB,
-                                            ),
-                                            foregroundColor: Colors.white,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 6,
-                                            ),
-                                            minimumSize: const Size(80, 36),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            elevation: 0,
-                                          ),
-                                          onPressed: () => _adjust(p),
-                                          child: const Text(
-                                            'Sesuaikan',
-                                            style: TextStyle(fontSize: 12),
+                                        ],
+                                      ],
+                                    ),
+                                    trailing: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFF2563EB,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        minimumSize: const Size(0, 36),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
                                           ),
                                         ),
-                                      ],
+                                        elevation: 0,
+                                      ),
+                                      onPressed: () => _adjust(p),
+                                      child: const Text(
+                                        'Sesuaikan',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
                                     ),
                                   ),
                                 );

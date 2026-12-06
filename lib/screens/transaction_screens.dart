@@ -48,6 +48,7 @@ class _CashierScreenState extends State<CashierScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
+    _base64Cache.clear();
     super.dispose();
   }
 
@@ -201,39 +202,50 @@ class _CashierScreenState extends State<CashierScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Text(
-                            'Keranjang Belanja',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF3E8FF),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '$_itemCount item',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF7C3AED),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Flexible(
+                              child: Text(
+                                'Keranjang Belanja',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1E293B),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3E8FF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '$_itemCount item',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF7C3AED),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       if (_cart.isNotEmpty)
                         TextButton(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 36),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                           onPressed: () {
                             _clearCart();
                             Navigator.pop(ctx);
@@ -288,6 +300,8 @@ class _CashierScreenState extends State<CashierScreen> {
                                       children: [
                                         Text(
                                           p.nama,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w700,
                                             fontSize: 14,
@@ -297,6 +311,8 @@ class _CashierScreenState extends State<CashierScreen> {
                                         const SizedBox(height: 2),
                                         Text(
                                           currencyFormat.format(p.hargaJual),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w800,
@@ -306,6 +322,7 @@ class _CashierScreenState extends State<CashierScreen> {
                                       ],
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   Container(
                                     decoration: BoxDecoration(
                                       color: Colors.white,
@@ -318,6 +335,12 @@ class _CashierScreenState extends State<CashierScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 34,
+                                            minHeight: 34,
+                                          ),
+                                          visualDensity: VisualDensity.compact,
                                           icon: const Icon(
                                             Icons.remove,
                                             size: 16,
@@ -328,14 +351,25 @@ class _CashierScreenState extends State<CashierScreen> {
                                             setState(() {});
                                           },
                                         ),
-                                        Text(
-                                          '${e.value}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          child: Text(
+                                            '${e.value}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 14,
+                                            ),
                                           ),
                                         ),
                                         IconButton(
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 34,
+                                            minHeight: 34,
+                                          ),
+                                          visualDensity: VisualDensity.compact,
                                           icon: const Icon(Icons.add, size: 16),
                                           onPressed: () {
                                             _addToCart(p);
@@ -361,6 +395,7 @@ class _CashierScreenState extends State<CashierScreen> {
                     ),
                   ),
                   child: SafeArea(
+                    top: false,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -375,48 +410,55 @@ class _CashierScreenState extends State<CashierScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            Text(
-                              currencyFormat.format(_total),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF1E293B),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                currencyFormat.format(_total),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1E293B),
+                                ),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF7C3AED),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(25),
-                              ),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF7C3AED),
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 50),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(25),
                             ),
-                            onPressed: _cart.isEmpty
-                                ? null
-                                : () {
-                                    Navigator.pop(ctx);
-                                    _checkout();
-                                  },
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
+                          ),
+                          onPressed: _cart.isEmpty
+                              ? null
+                              : () {
+                                  Navigator.pop(ctx);
+                                  _checkout();
+                                },
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
                                   'Lanjut ke Pembayaran',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                SizedBox(width: 8),
-                                Icon(Icons.arrow_forward_rounded, size: 18),
-                              ],
-                            ),
+                              ),
+                              SizedBox(width: 8),
+                              Icon(Icons.arrow_forward_rounded, size: 18),
+                            ],
                           ),
                         ),
                       ],
@@ -431,6 +473,23 @@ class _CashierScreenState extends State<CashierScreen> {
     );
   }
 
+  final Map<String, Uint8List> _base64Cache = {};
+
+  Uint8List? _decodeBase64Cached(String source) {
+    final cached = _base64Cache[source];
+    if (cached != null) return cached;
+    try {
+      final bytes = base64Decode(source.split(',').last);
+      if (_base64Cache.length >= 50) {
+        _base64Cache.remove(_base64Cache.keys.first);
+      }
+      _base64Cache[source] = bytes;
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Widget _buildItemThumb(
     String name,
     double size, {
@@ -438,14 +497,15 @@ class _CashierScreenState extends State<CashierScreen> {
     bool fill = false,
   }) {
     Widget imageWidget;
+    final decodePx = (fill ? 320 : (size * 2.5)).round().clamp(64, 320);
 
     if (gambarUrl != null && gambarUrl.isNotEmpty) {
       if (gambarUrl.startsWith('data:image')) {
-        try {
-          final b64 = gambarUrl.split(',').last;
-          final bytes = base64Decode(b64);
+        final bytes = _decodeBase64Cached(gambarUrl);
+        if (bytes != null) {
           imageWidget = Image.memory(
             bytes,
+            cacheWidth: decodePx,
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) =>
                 _buildFallbackEmoji(name, size, fill: fill),
@@ -460,10 +520,11 @@ class _CashierScreenState extends State<CashierScreen> {
                     child: imageWidget,
                   ),
                 );
-        } catch (_) {}
+        }
       } else if (gambarUrl.startsWith('http')) {
         imageWidget = Image.network(
           gambarUrl,
+          cacheWidth: decodePx,
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) =>
               _buildFallbackEmoji(name, size, fill: fill),
@@ -574,7 +635,7 @@ class _CashierScreenState extends State<CashierScreen> {
         // Floating Bottom Checkout Drawer
         bottomNavigationBar: _cart.isNotEmpty
             ? Container(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: const BorderRadius.vertical(
@@ -589,6 +650,7 @@ class _CashierScreenState extends State<CashierScreen> {
                   ],
                 ),
                 child: SafeArea(
+                  top: false,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -597,6 +659,7 @@ class _CashierScreenState extends State<CashierScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(8),
@@ -621,45 +684,52 @@ class _CashierScreenState extends State<CashierScreen> {
                               ),
                             ],
                           ),
-                          Text(
-                            currencyFormat.format(_total),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1E293B),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              currencyFormat.format(_total),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF1E293B),
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       // Purple Button: Lihat Keranjang ->
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF7C3AED),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(25),
-                            ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF7C3AED),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 50),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(25),
                           ),
-                          onPressed: _showCartSheet,
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
+                        ),
+                        onPressed: _showCartSheet,
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
                                 'Lihat Keranjang',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              SizedBox(width: 8),
-                              Icon(Icons.arrow_forward_rounded, size: 18),
-                            ],
-                          ),
+                            ),
+                            SizedBox(width: 8),
+                            Icon(Icons.arrow_forward_rounded, size: 18),
+                          ],
                         ),
                       ),
                     ],
@@ -675,15 +745,16 @@ class _CashierScreenState extends State<CashierScreen> {
               children: [
                 // Search Bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: Container(
-                    height: 46,
+                    constraints: const BoxConstraints(minHeight: 46),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: TextField(
                       controller: _searchCtrl,
+                      textAlignVertical: TextAlignVertical.center,
                       decoration: InputDecoration(
                         hintText: 'Cari produk...',
                         hintStyle: const TextStyle(
@@ -768,7 +839,7 @@ class _CashierScreenState extends State<CashierScreen> {
                                 crossAxisCount: 2,
                                 crossAxisSpacing: 12,
                                 mainAxisSpacing: 12,
-                                childAspectRatio: 1.0,
+                                childAspectRatio: 0.86,
                               ),
                           itemBuilder: (_, i) {
                             final p = pagedProducts[i];
@@ -804,9 +875,8 @@ class _CashierScreenState extends State<CashierScreen> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        // Image fills top ~65% of card
+                                        // Image fills remaining top area
                                         Expanded(
-                                          flex: 65,
                                           child: _buildItemThumb(
                                             p.nama,
                                             0,
@@ -814,45 +884,42 @@ class _CashierScreenState extends State<CashierScreen> {
                                             fill: true,
                                           ),
                                         ),
-                                        // Text info fills bottom ~35%
-                                        Expanded(
-                                          flex: 35,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 4,
-                                            ),
-                                            color: Colors.white,
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  p.nama,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: Color(0xFF1E293B),
-                                                  ),
+                                        // Text info sizes naturally to avoid vertical overflow
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 6,
+                                          ),
+                                          color: Colors.white,
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                p.nama,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF1E293B),
                                                 ),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  currencyFormat.format(
-                                                    p.hargaJual,
-                                                  ),
-                                                  style: const TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w800,
-                                                    color: Color(0xFF7C3AED),
-                                                  ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                currencyFormat.format(
+                                                  p.hargaJual,
                                                 ),
-                                              ],
-                                            ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: Color(0xFF7C3AED),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
@@ -913,7 +980,7 @@ class _CashierScreenState extends State<CashierScreen> {
                 if (_products.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
+                      horizontal: 12,
                       vertical: 8,
                     ),
                     decoration: const BoxDecoration(
@@ -922,64 +989,80 @@ class _CashierScreenState extends State<CashierScreen> {
                         top: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                    child: SafeArea(
+                      top: false,
+                      bottom: _cart.isEmpty,
+                      child: Row(
+                        children: [
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Sebelumnya',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            onPressed: safePage > 0
+                                ? () => setState(
+                                    () => _currentPage = safePage - 1,
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Hal ${safePage + 1} / $totalPages (${_products.length} item)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1E293B),
+                              ),
                             ),
                           ),
-                          icon: const Icon(
-                            Icons.chevron_left_rounded,
-                            size: 18,
-                          ),
-                          label: const Text(
-                            'Sebelumnya',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          onPressed: safePage > 0
-                              ? () =>
-                                    setState(() => _currentPage = safePage - 1)
-                              : null,
-                        ),
-                        Text(
-                          'Hal ${safePage + 1} / $totalPages (${_products.length} item)',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1E293B),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                          const SizedBox(width: 6),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
+                            label: const Text(
+                              'Berikutnya',
+                              style: TextStyle(fontSize: 12),
                             ),
+                            icon: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                            ),
+                            onPressed: safePage < totalPages - 1
+                                ? () => setState(
+                                    () => _currentPage = safePage + 1,
+                                  )
+                                : null,
                           ),
-                          label: const Text(
-                            'Berikutnya',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                          icon: const Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                          ),
-                          onPressed: safePage < totalPages - 1
-                              ? () =>
-                                    setState(() => _currentPage = safePage + 1)
-                              : null,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -1136,8 +1219,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ),
         bottomNavigationBar: Container(
           padding: const EdgeInsets.all(20),
-          color: Colors.white,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              top: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
+            ),
+          ),
           child: SafeArea(
+            top: false,
             child: ElevatedButton(
               onPressed: _isLoading ? null : _processPayment,
               child: _isLoading
@@ -1151,6 +1240,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     )
                   : const Text(
                       'Konfirmasi & Simpan Transaksi',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -1181,12 +1271,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           style: TextStyle(color: AppTheme.secondary),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          currencyFormat.format(widget.total),
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primary,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            currencyFormat.format(widget.total),
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.primary,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1211,26 +1304,35 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   ),
                   const SizedBox(height: 10),
                   Row(
-                    children: _methods.map((m) {
-                      final sel = _selectedMethod == m;
-                      return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                    children: [
+                      for (var i = 0; i < _methods.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(
                           child: ChoiceChip(
-                            label: Text(m),
-                            selected: sel,
+                            label: SizedBox(
+                              width: double.infinity,
+                              child: Text(
+                                _methods[i],
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            selected: _selectedMethod == _methods[i],
                             selectedColor: AppTheme.primary,
                             labelStyle: TextStyle(
-                              color: sel ? Colors.white : AppTheme.darkNavy,
+                              color: _selectedMethod == _methods[i]
+                                  ? Colors.white
+                                  : AppTheme.darkNavy,
                               fontWeight: FontWeight.bold,
                             ),
                             onSelected: (v) {
-                              if (v) setState(() => _selectedMethod = m);
+                              if (v) {
+                                setState(() => _selectedMethod = _methods[i]);
+                              }
                             },
                           ),
                         ),
-                      );
-                    }).toList(),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 20),
                   if (_selectedMethod == 'Tunai') ...[
@@ -1302,15 +1404,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             'Kembalian',
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
-                          Text(
-                            _bayarAmount < widget.total
-                                ? 'Kurang ${currencyFormat.format(widget.total - _bayarAmount)}'
-                                : currencyFormat.format(_kembalian),
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: _bayarAmount < widget.total
-                                  ? AppTheme.error
-                                  : AppTheme.primary,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _bayarAmount < widget.total
+                                  ? 'Kurang ${currencyFormat.format(widget.total - _bayarAmount)}'
+                                  : currencyFormat.format(_kembalian),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: _bayarAmount < widget.total
+                                    ? AppTheme.error
+                                    : AppTheme.primary,
+                              ),
                             ),
                           ),
                         ],
@@ -1358,13 +1466,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                     letterSpacing: 2,
                                   ),
                                 ),
-                                Text(
-                                  'KONFIRMASI MANUAL',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 10,
-                                    letterSpacing: 0.5,
+                                SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'KONFIRMASI MANUAL',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.end,
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 10,
+                                      letterSpacing: 0.5,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1399,12 +1513,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 16),
-                                Text(
-                                  currencyFormat.format(widget.total),
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFFDC2626),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    currencyFormat.format(widget.total),
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFFDC2626),
+                                    ),
                                   ),
                                 ),
                                 const Divider(height: 28),
@@ -1453,6 +1570,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
                                                 children: [
                                                   Icon(
                                                     Icons.check_circle_rounded,
@@ -1460,13 +1579,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                                     size: 16,
                                                   ),
                                                   SizedBox(width: 4),
-                                                  Text(
-                                                    'Foto Bukti Berhasil Dilampirkan',
-                                                    style: TextStyle(
-                                                      color: Color(0xFF065F46),
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      fontSize: 12,
+                                                  Expanded(
+                                                    child: Text(
+                                                      'Foto Bukti Berhasil Dilampirkan',
+                                                      style: TextStyle(
+                                                        color: Color(
+                                                          0xFF065F46,
+                                                        ),
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 12,
+                                                      ),
                                                     ),
                                                   ),
                                                 ],
@@ -1506,6 +1629,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                         child: OutlinedButton.icon(
                                           style: OutlinedButton.styleFrom(
                                             padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
                                               vertical: 12,
                                             ),
                                             shape: RoundedRectangleBorder(
@@ -1521,6 +1645,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                           ),
                                           label: const Text(
                                             'Foto Kamera',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style: TextStyle(fontSize: 13),
                                           ),
                                         ),
@@ -1530,6 +1656,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                         child: OutlinedButton.icon(
                                           style: OutlinedButton.styleFrom(
                                             padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
                                               vertical: 12,
                                             ),
                                             shape: RoundedRectangleBorder(
@@ -1545,6 +1672,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                           ),
                                           label: const Text(
                                             'Dari Galeri',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style: TextStyle(fontSize: 13),
                                           ),
                                         ),
@@ -1589,6 +1718,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   ),
                   const SizedBox(height: 8),
                   Card(
+                    margin: EdgeInsets.zero,
                     child: ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -1599,6 +1729,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         return ListTile(
                           title: Text(
                             it.namaProduk,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(
@@ -1663,29 +1795,44 @@ class ReceiptScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         title: const Row(
           children: [
             Icon(Icons.print_rounded, color: AppTheme.primary),
             SizedBox(width: 8),
-            Text('Nota Penjualan'),
+            Expanded(
+              child: Text(
+                'Nota Penjualan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
-        content: Container(
-          width: double.maxFinite,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.55,
           ),
-          child: SingleChildScrollView(
-            child: Text(
-              receiptText,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12,
-                height: 1.3,
-                color: Color(0xFF1E293B),
+          child: Container(
+            width: double.maxFinite,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: SingleChildScrollView(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Text(
+                  receiptText,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 12,
+                    height: 1.3,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
               ),
             ),
           ),
@@ -1708,6 +1855,7 @@ class ReceiptScreen extends StatelessWidget {
             label: const Text('Salin Nota'),
           ),
           ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: receiptText));
               Navigator.pop(ctx);
@@ -1772,14 +1920,24 @@ class ReceiptScreen extends StatelessWidget {
         ),
         bottomNavigationBar: Container(
           padding: const EdgeInsets.all(20),
-          color: Colors.white,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              top: BorderSide(color: Color(0xFFF1F5F9), width: 1.2),
+            ),
+          ),
           child: SafeArea(
+            top: false,
             child: Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
                       side: const BorderSide(color: AppTheme.primary),
                     ),
                     onPressed: () => Navigator.pushNamedAndRemoveUntil(
@@ -1789,6 +1947,8 @@ class ReceiptScreen extends StatelessWidget {
                     ),
                     child: const Text(
                       'Ke Dashboard',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: AppTheme.primary,
@@ -1801,10 +1961,16 @@ class ReceiptScreen extends StatelessWidget {
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
                     ),
                     onPressed: () => Navigator.pop(context, true),
                     child: const Text(
                       'Transaksi Baru',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -1819,6 +1985,7 @@ class ReceiptScreen extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Card(
+                margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
                   side: BorderSide(color: Colors.grey.shade200),
@@ -1890,6 +2057,7 @@ class ReceiptScreen extends StatelessWidget {
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 currencyFormat.format(item.subtotal),
                                 style: const TextStyle(
@@ -1935,6 +2103,7 @@ class ReceiptScreen extends StatelessWidget {
                       const SizedBox(height: 12),
                       const Text(
                         'Terima kasih atas kunjungan Anda!',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: AppTheme.darkNavy,
@@ -1965,10 +2134,13 @@ class ReceiptScreen extends StatelessWidget {
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          l,
-          style: const TextStyle(fontSize: 12, color: AppTheme.secondary),
+        Flexible(
+          child: Text(
+            l,
+            style: const TextStyle(fontSize: 12, color: AppTheme.secondary),
+          ),
         ),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             v,
@@ -1993,18 +2165,24 @@ class ReceiptScreen extends StatelessWidget {
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          l,
-          style: TextStyle(
-            fontWeight: bold || highlight ? FontWeight.bold : FontWeight.w500,
-            color: highlight ? AppTheme.primary : AppTheme.darkNavy,
+        Flexible(
+          child: Text(
+            l,
+            style: TextStyle(
+              fontWeight: bold || highlight ? FontWeight.bold : FontWeight.w500,
+              color: highlight ? AppTheme.primary : AppTheme.darkNavy,
+            ),
           ),
         ),
-        Text(
-          v,
-          style: TextStyle(
-            fontWeight: bold || highlight ? FontWeight.bold : FontWeight.w600,
-            color: highlight ? AppTheme.primary : AppTheme.darkNavy,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            v,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontWeight: bold || highlight ? FontWeight.bold : FontWeight.w600,
+              color: highlight ? AppTheme.primary : AppTheme.darkNavy,
+            ),
           ),
         ),
       ],
@@ -2029,6 +2207,17 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     symbol: 'Rp ',
     decimalDigits: 0,
   );
+  static final _dateFmtId = DateFormat('dd MMM yyyy, HH:mm', 'id_ID');
+  static final _dateFmtFallback = DateFormat('dd/MM/yyyy HH:mm');
+
+  String _formatDate(DateTime dt) {
+    try {
+      return _dateFmtId.format(dt);
+    } catch (_) {
+      return _dateFmtFallback.format(dt);
+    }
+  }
+
   List<TransactionModel> _items = [];
   bool _loading = true;
   String? _error;
@@ -2092,6 +2281,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -2100,92 +2290,91 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
         minChildSize: 0.4,
         maxChildSize: 0.95,
         expand: false,
-        builder: (_, c) => Padding(
-          padding: const EdgeInsets.all(20),
-          child: ListView(
-            controller: c,
-            children: [
-              Text(
-                'Detail Transaksi',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold),
+        builder: (_, c) => ListView(
+          controller: c,
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            20 + MediaQuery.paddingOf(ctx).bottom,
+          ),
+          children: [
+            Text(
+              'Detail Transaksi',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
               ),
-              const SizedBox(height: 8),
-              Text(
-                'No: ${txData.formattedInvoiceNo}',
-                style: const TextStyle(
-                  color: AppTheme.primary,
-                  fontWeight: FontWeight.bold,
-                ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'No: ${txData.formattedInvoiceNo}',
+              style: const TextStyle(
+                color: AppTheme.primary,
+                fontWeight: FontWeight.bold,
               ),
-              Text(() {
-                try {
-                  return 'Waktu: ${DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(txData.createdAt)}';
-                } catch (_) {
-                  return 'Waktu: ${DateFormat('dd/MM/yyyy HH:mm').format(txData.createdAt)}';
-                }
-              }()),
-              Text(
-                'Metode: ${txData.metodePembayaran} • Status: ${txData.status}',
-              ),
-              const Divider(height: 24),
-              ...txData.items.map(
-                (i) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              i.namaProduk,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
+            ),
+            Text('Waktu: ${_formatDate(txData.createdAt)}'),
+            Text(
+              'Metode: ${txData.metodePembayaran} • Status: ${txData.status}',
+            ),
+            const Divider(height: 24),
+            ...txData.items.map(
+              (i) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            i.namaProduk,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
                             ),
+                          ),
+                          Text(
+                            '${_fmt.format(i.harga)} x ${i.jumlah}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.secondary,
+                            ),
+                          ),
+                          if (widget.isOwner)
                             Text(
-                              '${_fmt.format(i.harga)} x ${i.jumlah}',
+                              'Modal: ${_fmt.format(i.hargaModal)} • Laba: ${_fmt.format(i.keuntungan)}',
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: AppTheme.secondary,
+                                color: AppTheme.success,
                               ),
                             ),
-                            if (widget.isOwner)
-                              Text(
-                                'Modal: ${_fmt.format(i.hargaModal)} • Laba: ${_fmt.format(i.keuntungan)}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppTheme.success,
-                                ),
-                              ),
-                          ],
-                        ),
+                        ],
                       ),
-                      Text(
-                        _fmt.format(i.subtotal),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _fmt.format(i.subtotal),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
                 ),
               ),
-              const Divider(height: 24),
-              _row('Total', _fmt.format(txData.total), bold: true),
-              _row('Dibayar', _fmt.format(txData.dibayar)),
-              _row('Kembalian', _fmt.format(txData.kembalian)),
-              if (widget.isOwner) ...[
-                const SizedBox(height: 8),
-                _row('Total Modal', _fmt.format(txData.totalModal)),
-                _row(
-                  'Keuntungan',
-                  _fmt.format(txData.totalKeuntungan),
-                  color: AppTheme.success,
-                  bold: true,
-                ),
-              ],
+            ),
+            const Divider(height: 24),
+            _row('Total', _fmt.format(txData.total), bold: true),
+            _row('Dibayar', _fmt.format(txData.dibayar)),
+            _row('Kembalian', _fmt.format(txData.kembalian)),
+            if (widget.isOwner) ...[
+              const SizedBox(height: 8),
+              _row('Total Modal', _fmt.format(txData.totalModal)),
+              _row(
+                'Keuntungan',
+                _fmt.format(txData.totalKeuntungan),
+                color: AppTheme.success,
+                bold: true,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -2197,11 +2386,15 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(l),
-        Text(
-          v,
-          style: TextStyle(
-            fontWeight: bold ? FontWeight.bold : FontWeight.w500,
-            color: color,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            v,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontWeight: bold ? FontWeight.bold : FontWeight.w500,
+              color: color,
+            ),
           ),
         ),
       ],
@@ -2221,7 +2414,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
                   const Text('Metode: '),
@@ -2283,12 +2476,18 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          8,
+                          16,
+                          16 + MediaQuery.paddingOf(context).bottom,
+                        ),
                         itemCount: _items.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (_, i) {
                           final tx = _items[i];
                           return Card(
+                            margin: EdgeInsets.zero,
                             child: ListTile(
                               onTap: () => _openDetail(tx.id),
                               leading: const Icon(
@@ -2297,18 +2496,23 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                               ),
                               title: Text(
                                 _fmt.format(tx.total),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              subtitle: Text(() {
-                                try {
-                                  return '${DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(tx.createdAt)} • ${tx.metodePembayaran}';
-                                } catch (_) {
-                                  return '${DateFormat('dd/MM/yyyy HH:mm').format(tx.createdAt)} • ${tx.metodePembayaran}';
-                                }
-                              }()),
+                              subtitle: Text(
+                                '${_formatDate(tx.createdAt)} • ${tx.metodePembayaran}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               trailing: Chip(
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                labelStyle: const TextStyle(fontSize: 11),
                                 label: Text(tx.status),
                                 backgroundColor: tx.status == 'berhasil'
                                     ? AppTheme.softBlue

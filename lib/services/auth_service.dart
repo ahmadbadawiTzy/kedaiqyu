@@ -17,6 +17,47 @@ class AuthService {
   String? _lastEnsureError;
   String? get lastEnsureError => _lastEnsureError;
 
+  static const Duration _cacheTtl = Duration(seconds: 60);
+  static String? _cachedUserId;
+  static String? _cachedBusinessId;
+  static String? _cachedRole;
+  static String? _cachedBusinessName;
+  static Map<String, dynamic>? _cachedProfile;
+  static DateTime? _cacheExpiry;
+
+  /// Bersihkan cache sesi di memori saat akun berubah/logout.
+  static void clearSessionCache() {
+    _cachedUserId = null;
+    _cachedBusinessId = null;
+    _cachedRole = null;
+    _cachedBusinessName = null;
+    _cachedProfile = null;
+    _cacheExpiry = null;
+  }
+
+  static bool _isCacheValidFor(String userId) {
+    final expiry = _cacheExpiry;
+    return _cachedUserId == userId &&
+        expiry != null &&
+        DateTime.now().isBefore(expiry);
+  }
+
+  static void _touchCache(String userId) {
+    if (_cachedUserId != userId) {
+      clearSessionCache();
+      _cachedUserId = userId;
+    }
+    _cacheExpiry = DateTime.now().add(_cacheTtl);
+  }
+
+  static String? _normalizeRole(Object? raw) {
+    if (raw == null) return null;
+    final r = raw.toString().toLowerCase();
+    if (r == 'owner') return 'owner';
+    if (r == 'cashier' || r == 'kasir') return 'cashier';
+    return null;
+  }
+
   User? get currentUser => _supabase.auth.currentUser;
 
   Future<void> signUp({
@@ -38,6 +79,7 @@ class AuthService {
       throw const AuthException('Nama dan nama usaha wajib diisi.');
     }
 
+    clearSessionCache();
     final response = await _supabase.auth.signUp(
       email: cleanEmail,
       password: password,
@@ -70,6 +112,7 @@ class AuthService {
     required String email,
     required String password,
   }) async {
+    clearSessionCache();
     final res = await _supabase.auth.signInWithPassword(
       email: email.trim(),
       password: password,
@@ -149,6 +192,7 @@ class AuthService {
         params: {'p_nama_usaha': bizName, 'p_nama': displayName},
       );
       if (res != null && res.toString().isNotEmpty) {
+        clearSessionCache();
         return res.toString();
       }
     } catch (_) {}
@@ -163,6 +207,7 @@ class AuthService {
       });
 
       _lastEnsureError = null;
+      clearSessionCache();
       return newId;
     } on PostgrestException catch (e) {
       _lastEnsureError = e.message;
@@ -206,13 +251,20 @@ class AuthService {
   Future<Map<String, dynamic>?> getCurrentUserProfile() async {
     final user = _supabase.auth.currentUser;
     if (user == null) return null;
+    if (_isCacheValidFor(user.id) && _cachedProfile != null) {
+      return _cachedProfile;
+    }
     try {
       final profile = await _supabase
           .from('profiles')
           .select('id, nama, email')
           .eq('id', user.id)
           .maybeSingle();
-      if (profile != null) return profile;
+      if (profile != null) {
+        _touchCache(user.id);
+        _cachedProfile = profile;
+        return profile;
+      }
     } catch (_) {}
     final meta = user.userMetadata ?? {};
     return {
@@ -225,17 +277,25 @@ class AuthService {
   Future<String?> getCurrentBusinessId({bool autoCreateIfOwner = true}) async {
     final user = _supabase.auth.currentUser;
     if (user == null) return null;
+    if (_isCacheValidFor(user.id) && _cachedBusinessId != null) {
+      return _cachedBusinessId;
+    }
 
-    // 1. Cek business_members
+    // 1. Cek business_members (sekalian ambil role agar hemat 1 round-trip)
     try {
       final data = await _supabase
           .from('business_members')
-          .select('business_id')
+          .select('business_id, role')
           .eq('user_id', user.id)
           .limit(1)
           .maybeSingle();
       if (data != null && data['business_id'] != null) {
-        return data['business_id'].toString();
+        final bid = data['business_id'].toString();
+        _touchCache(user.id);
+        _cachedBusinessId = bid;
+        final normalizedRole = _normalizeRole(data['role']);
+        if (normalizedRole != null) _cachedRole = normalizedRole;
+        return bid;
       }
     } catch (_) {}
 
@@ -243,14 +303,20 @@ class AuthService {
     try {
       final b = await _supabase
           .from('businesses')
-          .select('id')
+          .select('id, nama_usaha')
           .eq('pemilik_id', user.id)
           .limit(1)
           .maybeSingle();
       if (b != null && b['id'] != null) {
         // Membership owner dibuat oleh trigger database (ensure_owner_membership),
         // bukan oleh klien. Klien tidak boleh menulis role sendiri.
-        return b['id'].toString();
+        final bid = b['id'].toString();
+        _touchCache(user.id);
+        _cachedBusinessId = bid;
+        if (b['nama_usaha'] != null) {
+          _cachedBusinessName = b['nama_usaha'].toString();
+        }
+        return bid;
       }
     } catch (_) {}
 
@@ -258,6 +324,8 @@ class AuthService {
       try {
         final created = await ensureBusinessForUser(user: user);
         if (created != null && created.isNotEmpty) {
+          _touchCache(user.id);
+          _cachedBusinessId = created;
           return created;
         }
       } catch (e) {
@@ -272,7 +340,17 @@ class AuthService {
   Future<String> getCurrentUserRole({String? businessId}) async {
     final user = _supabase.auth.currentUser;
     if (user == null) return 'cashier';
+    if (_isCacheValidFor(user.id) &&
+        _cachedRole != null &&
+        (businessId == null || businessId == _cachedBusinessId)) {
+      return _cachedRole!;
+    }
     final bizId = businessId ?? await getCurrentBusinessId();
+    if (_isCacheValidFor(user.id) &&
+        _cachedRole != null &&
+        bizId == _cachedBusinessId) {
+      return _cachedRole!;
+    }
     if (bizId != null) {
       try {
         final data = await _supabase
@@ -281,10 +359,12 @@ class AuthService {
             .eq('user_id', user.id)
             .eq('business_id', bizId)
             .maybeSingle();
-        if (data != null && data['role'] != null) {
-          final r = data['role'].toString().toLowerCase();
-          if (r == 'owner') return 'owner';
-          if (r == 'cashier' || r == 'kasir') return 'cashier';
+        final normalized = _normalizeRole(data?['role']);
+        if (normalized != null) {
+          _touchCache(user.id);
+          _cachedBusinessId = bizId;
+          _cachedRole = normalized;
+          return normalized;
         }
       } catch (_) {}
     }
@@ -298,23 +378,45 @@ class AuthService {
   Future<Map<String, dynamic>> getCurrentBusinessData() async {
     final user = _supabase.auth.currentUser;
     if (user == null) throw Exception('Pengguna belum login.');
-    final profile = await getCurrentUserProfile();
-    String? businessId = await getCurrentBusinessId();
+    final results = await Future.wait<dynamic>([
+      getCurrentUserProfile(),
+      getCurrentBusinessId(),
+    ]);
+    final profile = results[0] as Map<String, dynamic>?;
+    final String? businessId = results[1] as String?;
     String namaUsaha = 'KedaiQyu';
     String role = 'cashier';
 
     if (businessId != null) {
-      try {
-        final biz = await _supabase
-            .from('businesses')
-            .select('nama_usaha')
-            .eq('id', businessId)
-            .maybeSingle();
-        if (biz != null && biz['nama_usaha'] != null) {
-          namaUsaha = biz['nama_usaha'].toString();
+      if (_isCacheValidFor(user.id) &&
+          _cachedBusinessId == businessId &&
+          _cachedBusinessName != null) {
+        namaUsaha = _cachedBusinessName!;
+        role = await getCurrentUserRole(businessId: businessId);
+      } else {
+        final bizResults = await Future.wait<dynamic>([
+          () async {
+            try {
+              final biz = await _supabase
+                  .from('businesses')
+                  .select('nama_usaha')
+                  .eq('id', businessId)
+                  .maybeSingle();
+              return biz?['nama_usaha']?.toString();
+            } catch (_) {
+              return null;
+            }
+          }(),
+          getCurrentUserRole(businessId: businessId),
+        ]);
+        final fetchedName = bizResults[0] as String?;
+        if (fetchedName != null && fetchedName.isNotEmpty) {
+          namaUsaha = fetchedName;
+          _touchCache(user.id);
+          _cachedBusinessName = fetchedName;
         }
-      } catch (_) {}
-      role = await getCurrentUserRole(businessId: businessId);
+        role = bizResults[1] as String;
+      }
     } else {
       // fallback metadata
       final metaBiz = user.userMetadata?['business_name']?.toString();
@@ -342,10 +444,12 @@ class AuthService {
       'redeem_cashier_invitation',
       params: {'p_code': code, 'p_confirm': confirm},
     );
+    if (confirm) clearSessionCache();
     return Map<String, dynamic>.from(result as Map);
   }
 
   Future<void> signOut() async {
+    clearSessionCache();
     await _supabase.auth.signOut();
   }
 }
@@ -421,20 +525,24 @@ class MemberService {
     if (password.length < 6) {
       throw Exception('Password kasir minimal 6 karakter.');
     }
-    final result = await _supabase.rpc(
-      'create_cashier_account',
-      params: {
-        'p_business_id': businessId,
-        'p_username': cleanUsername,
-        'p_password': password,
-        'p_nama': nama.trim().isEmpty ? cleanUsername : nama.trim(),
-      },
-    ) as Map;
-    final code = result['code'] as String?;
-    if (code == null) {
-      throw Exception('Kode undangan belum tersedia di server.');
+    try {
+      final result = await _supabase.rpc(
+        'create_cashier_account',
+        params: {
+          'p_business_id': businessId,
+          'p_username': cleanUsername,
+          'p_password': password,
+          'p_nama': nama.trim().isEmpty ? cleanUsername : nama.trim(),
+        },
+      ) as Map;
+      final code = result['code'] as String?;
+      if (code == null) {
+        throw Exception('Kode undangan belum tersedia di server.');
+      }
+      return code;
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
     }
-    return code;
   }
 
   Future<String?> manageCashierInvitation(

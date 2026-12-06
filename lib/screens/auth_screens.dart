@@ -304,24 +304,26 @@ class _SplashScreenState extends State<SplashScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 52,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primary,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(26),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primary,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(double.infinity, 52),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(26),
             ),
-            onPressed: () => Navigator.pushReplacementNamed(context, '/login'),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          ),
+          onPressed: () => Navigator.pushReplacementNamed(context, '/login'),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
                   'Mulai Sekarang',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -329,32 +331,31 @@ class _SplashScreenState extends State<SplashScreen>
                     decoration: TextDecoration.none,
                   ),
                 ),
-                SizedBox(width: 8),
-                Icon(Icons.arrow_forward_rounded, size: 19),
-              ],
-            ),
+              ),
+              SizedBox(width: 8),
+              Icon(Icons.arrow_forward_rounded, size: 19),
+            ],
           ),
         ),
         const SizedBox(height: 10),
-        SizedBox(
-          height: 44,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: AppTheme.secondary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22),
-              ),
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.secondary,
+            minimumSize: const Size(double.infinity, 44),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
             ),
-            onPressed: () =>
-                Navigator.pushReplacementNamed(context, '/onboarding'),
-            child: const Text(
-              'Lihat Panduan Fitur Lengkap',
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.secondary,
-                decoration: TextDecoration.none,
-              ),
+          ),
+          onPressed: () =>
+              Navigator.pushReplacementNamed(context, '/onboarding'),
+          child: const Text(
+            'Lihat Panduan Fitur Lengkap',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.secondary,
+              decoration: TextDecoration.none,
             ),
           ),
         ),
@@ -539,53 +540,71 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   itemCount: _pages.length,
                   itemBuilder: (context, index) {
                     final p = _pages[index];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 36),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // Icon circle
-                          Container(
-                            width: 140,
-                            height: 140,
-                            decoration: BoxDecoration(
-                              color: p.iconBgColor,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: index == 0
-                                  ? const AppLogo(size: 96)
-                                  : Icon(p.icon, size: 64, color: p.iconColor),
+                    final isCompact = MediaQuery.sizeOf(context).width < 360;
+                    return LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 24 : 36,
+                          vertical: 16,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: (constraints.maxHeight - 32).clamp(
+                              0,
+                              double.infinity,
                             ),
                           ),
-                          const SizedBox(height: 48),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              // Icon circle
+                              Container(
+                                width: isCompact ? 116 : 140,
+                                height: isCompact ? 116 : 140,
+                                decoration: BoxDecoration(
+                                  color: p.iconBgColor,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: index == 0
+                                      ? AppLogo(size: isCompact ? 80 : 96)
+                                      : Icon(
+                                          p.icon,
+                                          size: isCompact ? 54 : 64,
+                                          color: p.iconColor,
+                                        ),
+                                ),
+                              ),
+                              SizedBox(height: isCompact ? 28 : 44),
 
-                          // Title
-                          Text(
-                            p.title,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1E293B),
-                              height: 1.3,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
+                              // Title
+                              Text(
+                                p.title,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1E293B),
+                                  height: 1.3,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
 
-                          // Subtitle
-                          Text(
-                            p.subtitle,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w400,
-                              color: Color(0xFF64748B),
-                              height: 1.6,
-                            ),
+                              // Subtitle
+                              Text(
+                                p.subtitle,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF64748B),
+                                  height: 1.6,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     );
                   },
@@ -594,7 +613,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               // Dot indicators
               Padding(
-                padding: const EdgeInsets.only(bottom: 28),
+                padding: const EdgeInsets.only(bottom: 24),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(_pages.length, (i) {
@@ -617,39 +636,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               // Next / Mulai button
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 54),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
                     ),
-                    onPressed: _next,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: _next,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
                           isLast ? 'Mulai Sekarang' : 'Selanjutnya',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          isLast
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.arrow_forward_rounded,
-                          size: 20,
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        isLast
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.arrow_forward_rounded,
+                        size: 20,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -800,28 +824,29 @@ class LoginScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Center(
-                      child: SizedBox(
-                        height: 46,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                              color: Color(0xFF2563EB),
-                              width: 1.4,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 46),
+                          side: const BorderSide(
+                            color: Color(0xFF2563EB),
+                            width: 1.4,
                           ),
-                          onPressed: () =>
-                              Navigator.pushNamed(context, '/register'),
-                          child: const Text(
-                            'Daftar Akun Owner',
-                            style: TextStyle(
-                              color: Color(0xFF2563EB),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 28,
+                            vertical: 10,
+                          ),
+                        ),
+                        onPressed: () =>
+                            Navigator.pushNamed(context, '/register'),
+                        child: const Text(
+                          'Daftar Akun Owner',
+                          style: TextStyle(
+                            color: Color(0xFF2563EB),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
                           ),
                         ),
                       ),
@@ -905,33 +930,35 @@ class _RoleCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          SizedBox(
-            height: 46,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: buttonColor,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: buttonColor,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 46),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
               ),
-              onPressed: onTap,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+            onPressed: onTap,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
                     buttonText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.arrow_forward_rounded, size: 18),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_rounded, size: 18),
+              ],
             ),
           ),
         ],
@@ -1156,32 +1183,39 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(
+                MediaQuery.sizeOf(context).width < 360 ? 16 : 24,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
                 child: Card(
+                  margin: EdgeInsets.zero,
                   elevation: 2,
                   shadowColor: Colors.black12,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(28),
+                    padding: EdgeInsets.all(
+                      MediaQuery.sizeOf(context).width < 360 ? 20 : 28,
+                    ),
                     child: Form(
                       key: _formKey,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            width: 76,
-                            height: 76,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.12),
-                              shape: BoxShape.circle,
+                          Center(
+                            child: Container(
+                              width: 76,
+                              height: 76,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const AppLogo(size: 56),
                             ),
-                            child: const AppLogo(size: 56),
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -1297,8 +1331,9 @@ class _RoleLoginScreenState extends State<RoleLoginScreen> {
                           ),
                           if (_isOwner) ...[
                             const Divider(height: 24),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 const Text(
                                   'Belum punya akun owner? ',
@@ -1534,22 +1569,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         },
                       ),
                       const SizedBox(height: 28),
-                      SizedBox(
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _register,
-                          child: _isLoading
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white,
-                                )
-                              : const Text(
-                                  'Daftar Sekarang',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                  ),
-                                ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 52),
                         ),
+                        onPressed: _isLoading ? null : _register,
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            : const Text(
+                                'Daftar Sekarang',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                              ),
                       ),
                       const SizedBox(height: 16),
                       TextButton(
@@ -1654,62 +1694,78 @@ class _JoinStoreScreenState extends State<JoinStoreScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             AppLogo(size: 28),
             SizedBox(width: 8),
-            Text('Gabung Toko'),
+            Flexible(
+              child: Text(
+                'Gabung Toko',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                storeName == null
-                    ? 'Masukkan kode undangan yang diberikan owner toko.'
-                    : 'Konfirmasi bahwa kamu bekerja di toko $storeName.',
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    storeName == null
+                        ? 'Masukkan kode undangan yang diberikan owner toko.'
+                        : 'Konfirmasi bahwa kamu bekerja di toko $storeName.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _codeController,
+                    enabled: !_loading,
+                    maxLength: 32,
+                    autocorrect: false,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: 'Kode undangan',
+                      hintText: 'K7MD-4X9T-P6QW',
+                      errorText: _error,
+                      errorMaxLines: 3,
+                    ),
+                    onChanged: (_) {
+                      if (_storeName != null || _error != null) {
+                        setState(() {
+                          _storeName = null;
+                          _error = null;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 48),
+                    ),
+                    onPressed: _loading ? null : _submit,
+                    child: Text(
+                      _loading
+                          ? 'Memeriksa…'
+                          : storeName == null
+                          ? 'Periksa kode'
+                          : 'Gabung',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _loading ? null : _logout,
+                    child: const Text('Keluar'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _codeController,
-                enabled: !_loading,
-                maxLength: 32,
-                autocorrect: false,
-                textCapitalization: TextCapitalization.characters,
-                decoration: InputDecoration(
-                  labelText: 'Kode undangan',
-                  hintText: 'K7MD-4X9T-P6QW',
-                  errorText: _error,
-                  errorMaxLines: 3,
-                ),
-                onChanged: (_) {
-                  if (_storeName != null || _error != null) {
-                    setState(() {
-                      _storeName = null;
-                      _error = null;
-                    });
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _loading ? null : _submit,
-                child: Text(
-                  _loading
-                      ? 'Memeriksa…'
-                      : storeName == null
-                      ? 'Periksa kode'
-                      : 'Gabung',
-                ),
-              ),
-              TextButton(
-                onPressed: _loading ? null : _logout,
-                child: const Text('Keluar'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

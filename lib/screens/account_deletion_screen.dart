@@ -100,56 +100,65 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Hapus Akun')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          const Align(
-            alignment: Alignment.centerLeft,
-            child: AppLogo(size: 44),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Penghapusan bersifat permanen. Profil, akses toko, foto unggahan, '
-            'dan data toko yang hanya kamu kelola akan dihapus. Catatan usaha '
-            'bersama dapat dipertahankan tanpa tautan ke akunmu.',
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _password,
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            enabled: !_busy,
-            decoration: const InputDecoration(labelText: 'Password saat ini'),
-            onChanged: (_) => setState(() {}),
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Saya mengerti dan ingin menghapus akun saya.'),
-            value: _confirmed,
-            onChanged: _busy
-                ? null
-                : (value) => setState(() => _confirmed = value == true),
-          ),
-          FilledButton(
-            onPressed: _busy || !_confirmed || _password.text.isEmpty
-                ? null
-                : _submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: AppLogo(size: 44),
             ),
-            child: Text(_busy ? 'Memproses…' : 'Hapus akun permanen'),
-          ),
-          if (_requestId case final id?) ...[
-            SelectableText('ID permintaan $id'),
-            TextButton(
-              onPressed: _busy ? null : () => _submit(statusOnly: true),
-              child: const Text('Cek status'),
+            const SizedBox(height: 16),
+            const Text(
+              'Penghapusan bersifat permanen. Profil, akses toko, foto unggahan, '
+              'dan data toko yang hanya kamu kelola akan dihapus. Catatan usaha '
+              'bersama dapat dipertahankan tanpa tautan ke akunmu.',
             ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              enabled: !_busy,
+              decoration: const InputDecoration(labelText: 'Password saat ini'),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Saya mengerti dan ingin menghapus akun saya.'),
+              value: _confirmed,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _confirmed = value == true),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _busy || !_confirmed || _password.text.isEmpty
+                  ? null
+                  : _submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                minimumSize: const Size(double.infinity, 48),
+              ),
+              child: Text(_busy ? 'Memproses…' : 'Hapus akun permanen'),
+            ),
+            if (_requestId case final id?) ...[
+              const SizedBox(height: 12),
+              SelectableText('ID permintaan $id'),
+              TextButton(
+                onPressed: _busy ? null : () => _submit(statusOnly: true),
+                child: const Text('Cek status'),
+              ),
+            ],
+            if (_message case final message?) ...[
+              const SizedBox(height: 12),
+              Semantics(liveRegion: true, child: Text(message)),
+            ],
           ],
-          if (_message case final message?)
-            Semantics(liveRegion: true, child: Text(message)),
-        ],
+        ),
       ),
     );
   }
